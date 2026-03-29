@@ -1,32 +1,37 @@
 """
 Web search enrichment pass for the political dashboard grading pipeline.
 
-Fills zero-scored policy entries with advocacy evidence from web search
-(op-eds, floor statements, press releases, interviews). This is a fallback
-enrichment step — it never overwrites a bill-based score, only fills 0s.
-
-Auto-disqualifier gate is completely off-limits. This module only touches
-economic policy scores where score == 0 and position == "no_evidence".
+Fills low-evidence policy entries with attributed public evidence from web search.
+This is a fallback enrichment step and must not let weak web evidence override
+stronger official evidence already present in the pipeline.
 """
 
 import json
 import logging
 import os
+import re
 from datetime import date, datetime
+from functools import lru_cache
+from html import unescape
+from pathlib import Path
 from typing import Optional
+from urllib.parse import urlparse
 
 import anthropic
+import httpx
 
 from backend.grader.prompts.web_search_grader import SYSTEM_PROMPT, USER_PROMPT_TEMPLATE
+from backend.grader.stance import (
+    STANCE_INSUFFICIENT,
+    aggregate_evidence,
+    infer_source_quality,
+    make_evidence_item,
+)
 
 logger = logging.getLogger(__name__)
 
-# ---------------------------------------------------------------------------
-# Policy data maps (locked at rubric v1.0)
-# ---------------------------------------------------------------------------
-
 POLICY_SEARCH_TERMS: dict[int, list[str]] = {
-    1: ["carbon tax", "carbon pricing", "price on carbon"],
+    1: ["carbon tax", "carbon pricing", "price on carbon", "carbon fee", "carbon dividend", "carbon pollution tax"],
     2: ["rent control", "rent stabilization", "rent ceiling"],
     3: ["free trade", "tariffs", "protectionism", "trade policy"],
     4: ["zoning reform", "YIMBY", "upzoning", "housing supply", "by-right permitting"],
@@ -48,7 +53,6 @@ POLICY_SEARCH_TERMS: dict[int, list[str]] = {
     20: ["charter schools", "school choice"],
 }
 
-# Point values from rubric v1.0 (locked)
 POLICY_PLUS_SCORES: dict[int, int] = {
     1: 8, 2: 8, 3: 8, 4: 7, 5: 6, 6: 6, 7: 5, 8: 5, 9: 5, 10: 5,
     11: 5, 12: 5, 13: 4, 14: 4, 15: 4, 16: 3, 17: 3, 18: 3, 19: 3, 20: 2,
@@ -80,78 +84,79 @@ POLICY_NAMES: dict[int, str] = {
     20: "Charter school openness",
 }
 POLICY_WHAT_COUNTS: dict[int, str] = {
-    1: "Explicit support for a price on carbon — not vague 'climate action' or cap-and-trade only",
-    2: "Explicit opposition to rent ceilings — not just silence on the issue",
-    3: "Opposes broad tariffs; does not use 'jobs' as blanket excuse for protectionism",
-    4: "Supports upzoning, by-right permitting, reducing parking minimums, opposing exclusionary zoning",
-    5: "Supports road pricing, tolling, urban access charges, or VMT-based taxation",
-    6: "Willing to reform or eliminate the mortgage interest deduction",
-    7: "Supports streamlining environmental review, reducing permitting timelines for clean energy/infrastructure",
-    8: "H-1B expansion, skilled visa reform, increasing legal labor market pathways — not just DACA/humanitarian",
-    9: "Supports reducing unnecessary licensing barriers to employment",
-    10: "Willing to cut ag subsidies or oppose industry-specific bailouts/carve-outs",
-    11: "Supports taxing negative externalities beyond just carbon",
-    12: "Prefers wage subsidies to minimum wage hikes as primary poverty intervention",
-    13: "Support for shifting property tax burden toward land value; LVT-adjacent bill co-sponsorship",
-    14: "Federal cannabis legalization; harm-reduction framework over criminalization",
-    15: "Co-sponsorship or public support for direct cash transfers as primary social policy",
-    16: "Ending mandatory minimums, reducing incarceration, police accountability",
-    17: "Strong support for NIH, NSF, ARPA-E, basic research funding",
-    18: "Open to income-based targeting for some transfer programs",
-    19: "Housing, energy permitting, telecom — not blanket deregulation",
-    20: "Supports charter expansion — not religious vouchers",
+    1: "Explicit support for a price on carbon — not vague climate action.",
+    2: "Explicit opposition to rent ceilings.",
+    3: "Opposes broad tariffs and protectionism.",
+    4: "Supports upzoning, by-right permitting, or reducing exclusionary zoning.",
+    5: "Supports road pricing, tolling, urban access charges, or VMT-based taxation.",
+    6: "Willing to reform or eliminate the mortgage interest deduction.",
+    7: "Supports streamlining environmental review or permitting timelines.",
+    8: "Supports skilled visa reform or expanding legal labor pathways.",
+    9: "Supports reducing unnecessary licensing barriers to work.",
+    10: "Supports cutting farm subsidies or corporate carve-outs.",
+    11: "Supports taxing negative externalities beyond just carbon.",
+    12: "Prefers wage subsidies such as the EITC.",
+    13: "Supports land-value-tax style property tax reform.",
+    14: "Supports decriminalization or legalization.",
+    15: "Supports direct cash transfers or UBI-like policy.",
+    16: "Supports criminal justice reform and reducing incarceration.",
+    17: "Supports public R&D investment.",
+    18: "Open to means-testing some transfer programs.",
+    19: "Supports sector-specific deregulation.",
+    20: "Supports charter school expansion.",
 }
 
 VALID_CLASSIFICATIONS = frozenset({"clear_support", "clear_opposition", "ambiguous", "no_evidence"})
+STRIP_TAGS_RE = re.compile(r"<[^>]+>")
+BLOCK_BREAK_RE = re.compile(r"</?(?:p|div|section|article|li|ul|ol|h[1-6]|br|tr|td|blockquote)[^>]*>", re.IGNORECASE)
 
 
-# ---------------------------------------------------------------------------
-# Recency weighting
-# ---------------------------------------------------------------------------
+@lru_cache(maxsize=1)
+def _bill_mapping_context() -> dict:
+    return json.loads(Path("data/bill_mapping.json").read_text())
+
+
+def _policy_context(policy_id: int) -> dict:
+    return _bill_mapping_context().get(str(policy_id), {})
+
+
+def _policy_authoritative_sources(policy_id: int) -> list[dict[str, str]]:
+    return _policy_context(policy_id).get("authoritative_sources", [])
+
+
+def _policy_canonical_domains(policy_id: int) -> set[str]:
+    domains: set[str] = set()
+    for source in _policy_authoritative_sources(policy_id):
+        domain = source.get("domain") or urlparse(source.get("url", "")).netloc.lower()
+        if domain:
+            domains.add(domain.lower())
+    return domains
+
+
+def _format_authoritative_sources(policy_id: int) -> str:
+    sources = _policy_authoritative_sources(policy_id)
+    if not sources:
+        return "None specified."
+    return "; ".join(f"{source['label']}: {source['url']}" for source in sources)
+
 
 def _recency_multiplier(source_date_str: str, today: date) -> float:
-    """Return recency multiplier: 2.0 (≤2yr), 1.0 (2–6yr), 0.5 (>6yr)."""
     if not source_date_str:
         return 1.0
     try:
         source_date = datetime.strptime(source_date_str, "%Y-%m-%d").date()
-        years_ago = (today - source_date).days / 365.25
-        if years_ago <= 2:
-            return 2.0
-        elif years_ago <= 6:
-            return 1.0
-        else:
-            return 0.5
     except ValueError:
         return 1.0
+    years_ago = (today - source_date).days / 365.25
+    if years_ago <= 2:
+        return 2.0
+    if years_ago <= 6:
+        return 1.0
+    return 0.5
 
 
-# ---------------------------------------------------------------------------
-# Sufficiency enforcement — runs in code, never trusts model output alone
-# ---------------------------------------------------------------------------
-
-def _enforce_sufficiency(
-    result: dict,
-    plus_score: int,
-    minus_score: int,
-    today: date,
-) -> dict:
-    """
-    Hard-enforce sufficiency rules after parsing Claude's response.
-
-    This is the code-level gate required by the build brief:
-    - ambiguous or no_evidence → score = 0, regardless of what Claude returned
-    - clear_support → score = round(plus_score * multiplier), always >= 0
-    - clear_opposition → score = round(minus_score * multiplier), always <= 0
-    - confidence is NEVER 'high' for web search evidence
-    - unknown/invalid classification → treated as no_evidence
-
-    Do NOT remove or bypass this function. It is the safety net that prevents
-    a mis-classified Claude output from silently inflating or deflating scores.
-    """
+def _enforce_sufficiency(result: dict, plus_score: int, minus_score: int, today: date) -> dict:
     classification = result.get("classification", "no_evidence")
-
-    # Guard: unknown classification → no_evidence
     if classification not in VALID_CLASSIFICATIONS:
         result["classification"] = "no_evidence"
         result["score"] = 0
@@ -162,55 +167,16 @@ def _enforce_sufficiency(
     multiplier = _recency_multiplier(result.get("sourceDate", ""), today)
     result["recencyMultiplier"] = multiplier
 
-    # Enforce score by classification — the model cannot override this
-    if classification in ("ambiguous", "no_evidence"):
-        result["score"] = 0  # hard zero — ambiguous is not a partial positive
-
+    if classification in {"ambiguous", "no_evidence"}:
+        result["score"] = 0
     elif classification == "clear_support":
-        raw = int(round(plus_score * multiplier))
-        result["score"] = max(raw, 0)  # support is never negative
-
+        result["score"] = max(int(round(plus_score * multiplier)), 0)
     elif classification == "clear_opposition":
-        raw = int(round(minus_score * multiplier))
-        result["score"] = min(raw, 0)  # opposition is never positive
+        result["score"] = min(int(round(minus_score * multiplier)), 0)
 
-    # Web search evidence is never high-confidence
     if result.get("confidence") == "high":
         result["confidence"] = "medium"
-
     return result
-
-
-# ---------------------------------------------------------------------------
-# JSON parsing helpers
-# ---------------------------------------------------------------------------
-
-def _parse_grader_response(text: str, policy_id: int, policy_name: str) -> dict:
-    """Extract and parse JSON from Claude's text response."""
-    text = text.strip()
-    start = text.find("{")
-    end = text.rfind("}") + 1
-
-    if start == -1 or end == 0:
-        logger.warning("No JSON found in grader response for policy %d", policy_id)
-        return _no_evidence_stub(policy_id, policy_name)
-
-    try:
-        data = json.loads(text[start:end])
-    except json.JSONDecodeError as exc:
-        logger.warning("JSON parse error for policy %d: %s", policy_id, exc)
-        return _no_evidence_stub(policy_id, policy_name)
-
-    data.setdefault("policyId", policy_id)
-    data.setdefault("policy", policy_name)
-    data.setdefault("classification", "no_evidence")
-    data.setdefault("score", 0)
-    data.setdefault("confidence", "low")
-    data.setdefault("evidence", "")
-    data.setdefault("sourceUrl", "")
-    data.setdefault("sourceDate", "")
-    data.setdefault("recencyMultiplier", 1.0)
-    return data
 
 
 def _no_evidence_stub(policy_id: int, policy_name: str) -> dict:
@@ -227,14 +193,165 @@ def _no_evidence_stub(policy_id: int, policy_name: str) -> dict:
     }
 
 
-# ---------------------------------------------------------------------------
-# Single-policy enrichment
-# ---------------------------------------------------------------------------
+def _parse_grader_response(text: str, policy_id: int, policy_name: str) -> dict:
+    text = text.strip()
+    start = text.find("{")
+    end = text.rfind("}") + 1
+    if start == -1 or end == 0:
+        return _no_evidence_stub(policy_id, policy_name)
+    try:
+        data = json.loads(text[start:end])
+    except json.JSONDecodeError:
+        return _no_evidence_stub(policy_id, policy_name)
+
+    data.setdefault("policyId", policy_id)
+    data.setdefault("policy", policy_name)
+    data.setdefault("classification", "no_evidence")
+    data.setdefault("score", 0)
+    data.setdefault("confidence", "low")
+    data.setdefault("evidence", "")
+    data.setdefault("sourceUrl", "")
+    data.setdefault("sourceDate", "")
+    data.setdefault("recencyMultiplier", 1.0)
+    return data
+
 
 def _build_search_query(member_name: str, state: str, policy_id: int) -> str:
-    terms = POLICY_SEARCH_TERMS[policy_id][:3]
-    terms_str = " OR ".join(f'"{t}"' for t in terms)
-    return f'"{member_name}" {state} ({terms_str})'
+    policy_context = _policy_context(policy_id)
+    terms = policy_context.get("search_terms") or POLICY_SEARCH_TERMS[policy_id]
+    terms_str = " OR ".join(f'"{term}"' for term in terms)
+    canonical_domains = sorted(_policy_canonical_domains(policy_id))
+    domain_terms = " OR ".join(f"site:{domain}" for domain in canonical_domains)
+    suffix = f" ({domain_terms})" if domain_terms else ""
+    return f'"{member_name}" {state} ({terms_str}){suffix}'
+
+
+def _strip_html(html: str) -> str:
+    return re.sub(r"\s+", " ", unescape(STRIP_TAGS_RE.sub(" ", html or ""))).strip()
+
+
+def _html_to_lines(html: str) -> list[str]:
+    with_breaks = BLOCK_BREAK_RE.sub("\n", html or "")
+    text = unescape(STRIP_TAGS_RE.sub(" ", with_breaks))
+    return [
+        cleaned
+        for raw_line in text.splitlines()
+        if (cleaned := re.sub(r"\s+", " ", raw_line).strip())
+    ]
+
+
+def _member_heading_match(text: str, member_name: str, state: str) -> bool:
+    normalized = text.lower()
+    parts = member_name.split()
+    if not parts:
+        return False
+    last_name = parts[-1].lower()
+    first_name = parts[0].lower()
+    state_fragment = f"-{state.lower()})"
+    return (
+        (last_name in normalized and (first_name in normalized or state_fragment in normalized))
+        or normalized.startswith(f"senator {member_name.lower()}")
+        or normalized.startswith(f"representative {member_name.lower()}")
+        or normalized.startswith(f"congressman {member_name.lower()}")
+        or normalized.startswith(f"congresswoman {member_name.lower()}")
+    )
+
+
+def _looks_like_member_heading(text: str) -> bool:
+    lowered_text = text.lower()
+    return (
+        lowered_text.startswith(("senator ", "representative ", "rep. ", "congressman ", "congresswoman "))
+        and bool(re.search(r"\([a-z\s.-]*-[a-z]{2}\)$", lowered_text))
+    )
+
+
+@lru_cache(maxsize=16)
+def _fetch_issue_source_html(url: str) -> str:
+    with httpx.Client(timeout=20.0, follow_redirects=True) as client:
+        response = client.get(url)
+        response.raise_for_status()
+        return response.text
+
+
+def _load_issue_source_content(source: dict[str, str]) -> str:
+    try:
+        return _fetch_issue_source_html(source["url"])
+    except Exception as exc:
+        cache_path = source.get("cache_path")
+        if cache_path:
+            path = Path(cache_path)
+            if path.exists():
+                logger.warning("Issue-source fetch failed for %s: %s. Using cached copy at %s.", source["url"], exc, cache_path)
+                return path.read_text()
+        raise
+
+
+def _extract_member_section_from_issue_page(html: str, member_name: str, state: str) -> list[str]:
+    lines = _html_to_lines(html)
+    start_index = next((i for i, line in enumerate(lines) if _member_heading_match(line, member_name, state)), None)
+    if start_index is None:
+        return []
+
+    collected: list[str] = []
+    for line in lines[start_index:start_index + 12]:
+        if collected and _looks_like_member_heading(line) and not _member_heading_match(line, member_name, state):
+            break
+        collected.append(line)
+    return collected
+
+
+def _make_issue_source_item(
+    *,
+    member_name: str,
+    state: str,
+    policy_id: int,
+    member_website: Optional[str] = None,
+) -> Optional[dict]:
+    canonical_domains = _policy_canonical_domains(policy_id)
+    for source in _policy_authoritative_sources(policy_id):
+        try:
+            html = _load_issue_source_content(source)
+        except Exception as exc:
+            logger.warning("Issue-source fetch failed for %s: %s", source["url"], exc)
+            continue
+
+        paragraphs = _extract_member_section_from_issue_page(html, member_name, state)
+        if not paragraphs:
+            continue
+
+        summary = paragraphs[1] if len(paragraphs) > 1 else paragraphs[0]
+        if len(summary) > 420:
+            summary = summary[:417].rstrip() + "..."
+
+        return make_evidence_item(
+            direction=source.get("direction", "support"),
+            summary=summary,
+            evidence_type="issue_page",
+            evidence_source="issue_organization",
+            scope="issue",
+            source_url=source["url"],
+            member_website=member_website,
+            quality="issue_specific_source",
+            source_label=source["label"],
+            canonical_source_domains=canonical_domains,
+            metadata={
+                "source_kind": "canonical_issue_page",
+                "policy_id": policy_id,
+            },
+        )
+
+    return None
+
+
+def _infer_evidence_source(position: str, evidence: Optional[str]) -> str:
+    if position in {"no_evidence", "insufficient_evidence"} or not evidence:
+        return "no_evidence"
+    lowered = evidence.lower()
+    if lowered.startswith("voted"):
+        return "bill_vote"
+    if lowered.startswith("sponsored") or lowered.startswith("cosponsored"):
+        return "cosponsorship"
+    return "official_statement"
 
 
 def enrich_policy(
@@ -245,15 +362,6 @@ def enrich_policy(
     client: Optional[anthropic.Anthropic] = None,
     today: Optional[date] = None,
 ) -> dict:
-    """
-    Run a web search for a single member + policy and return a classification dict.
-
-    Returns a dict matching the web_search_grader output schema. On dry_run=True,
-    returns a stub with the search query that would have been used.
-
-    The sufficiency test is enforced in code via _enforce_sufficiency() — the model
-    output alone is never trusted for score assignment.
-    """
     if today is None:
         today = date.today()
 
@@ -263,21 +371,14 @@ def enrich_policy(
     search_query = _build_search_query(member_name, state, policy_id)
 
     if dry_run:
-        return {
-            "policyId": policy_id,
-            "policy": policy_name,
-            "classification": "no_evidence",
-            "score": 0,
-            "confidence": "low",
-            "evidence": "",
-            "sourceUrl": "",
-            "sourceDate": "",
-            "recencyMultiplier": 1.0,
+        result = _no_evidence_stub(policy_id, policy_name)
+        result.update({
             "searchQuery": search_query,
             "inputTokens": 0,
             "outputTokens": 0,
             "_dry_run": True,
-        }
+        })
+        return result
 
     if client is None:
         client = anthropic.Anthropic(api_key=os.environ.get("ANTHROPIC_API_KEY"))
@@ -291,6 +392,7 @@ def enrich_policy(
         plus_score=plus_score,
         minus_score=minus_score,
         search_query=search_query,
+        authoritative_sources=_format_authoritative_sources(policy_id),
         today_date=today.isoformat(),
     )
 
@@ -308,55 +410,68 @@ def enrich_policy(
         )
     except Exception as exc:
         logger.warning("Web search API call failed for policy %d: %s", policy_id, exc)
-        stub = _no_evidence_stub(policy_id, policy_name)
-        stub["searchQuery"] = search_query
-        stub["inputTokens"] = 0
-        stub["outputTokens"] = 0
-        stub["_error"] = str(exc)
-        return stub
+        result = _no_evidence_stub(policy_id, policy_name)
+        result.update({
+            "searchQuery": search_query,
+            "inputTokens": 0,
+            "outputTokens": 0,
+            "_error": str(exc),
+        })
+        return result
 
-    input_tokens = response.usage.input_tokens
-    output_tokens = response.usage.output_tokens
-    logger.info(
-        "  Policy %d (%s): %d in / %d out tokens",
-        policy_id, policy_name, input_tokens, output_tokens,
-    )
-
-    # Extract the final text block (after any tool_use / tool_result blocks)
     text_content = ""
     for block in response.content:
-        if hasattr(block, "type") and block.type == "text":
+        if getattr(block, "type", None) == "text":
             text_content += block.text
 
     result = _parse_grader_response(text_content, policy_id, policy_name)
-
-    # Hard-enforce sufficiency test in code — never trust model output alone
     result = _enforce_sufficiency(result, plus_score, minus_score, today)
-
     result["searchQuery"] = search_query
-    result["inputTokens"] = input_tokens
-    result["outputTokens"] = output_tokens
-
+    result["inputTokens"] = response.usage.input_tokens
+    result["outputTokens"] = response.usage.output_tokens
     return result
 
 
-# ---------------------------------------------------------------------------
-# Member-level enrichment
-# ---------------------------------------------------------------------------
+def _make_web_evidence_item(result: dict, member_website: Optional[str] = None) -> Optional[dict]:
+    classification = result.get("classification")
+    if classification not in {"clear_support", "clear_opposition"}:
+        return None
 
-def _infer_evidence_source(position: str, evidence: str) -> str:
-    """
-    Infer evidence_source from the evidence string produced by engine.py.
-    Used to back-fill the field for existing bill-based scores.
-    """
-    if position == "no_evidence" or not evidence:
-        return "no_evidence"
-    ev = evidence.lower()
-    if ev.startswith("voted"):
-        return "bill_vote"
-    if ev.startswith("sponsored") or ev.startswith("cosponsored"):
-        return "cosponsorship"
-    return "floor_statement"
+    evidence = result.get("evidence", "")
+    source_url = result.get("sourceUrl") or None
+    source_date = result.get("sourceDate") or None
+    policy_id = int(result.get("policyId", 0) or 0)
+    quality = infer_source_quality(
+        evidence_source="web_search",
+        source_url=source_url,
+        member_website=member_website,
+        evidence=evidence,
+        canonical_source_domains=_policy_canonical_domains(policy_id),
+    )
+    if quality == "tertiary":
+        return None
+
+    evidence_source = "official_statement"
+    evidence_type = "official_statement"
+    if quality == "issue_specific_source":
+        evidence_source = "issue_organization"
+        evidence_type = "issue_page"
+    elif quality != "official_record":
+        evidence_source = "news_report"
+        evidence_type = "report"
+
+    return make_evidence_item(
+        direction="support" if classification == "clear_support" else "oppose",
+        summary=evidence,
+        evidence_type=evidence_type,
+        evidence_source=evidence_source,
+        scope="issue",
+        source_url=source_url,
+        source_date=source_date,
+        member_website=member_website,
+        quality=quality,
+        canonical_source_domains=_policy_canonical_domains(policy_id),
+    )
 
 
 def enrich_member(
@@ -364,126 +479,145 @@ def enrich_member(
     member_name: str,
     state: str,
     policy_scores: list[dict],
+    member_website: Optional[str] = None,
     dry_run: bool = False,
     client: Optional[anthropic.Anthropic] = None,
     today: Optional[date] = None,
 ) -> tuple[list[dict], dict]:
-    """
-    Run enrichment for all zero-scored policies for a member.
-
-    Args:
-        member_id:     Member ID (for logging only).
-        member_name:   Full name used in search queries.
-        state:         Two-letter state abbreviation.
-        policy_scores: Current policy scores from the ProPublica/GovTrack pass.
-                       Each entry is a dict with keys: policy_id, score, position,
-                       evidence, sources, confidence.
-        dry_run:       If True, print planned searches without calling the API.
-        client:        Anthropic client (created from env if not provided).
-        today:         Reference date for recency weighting (defaults to today).
-
-    Returns:
-        (updated_scores, token_summary)
-        - updated_scores: Same list with web_search entries filled in and
-          evidence_source back-filled for all entries.
-        - token_summary: {total_input, total_output, policies_searched}
-
-    Invariants upheld here:
-    - Never modifies entries where score != 0 (bill-based scores are untouched)
-    - ambiguous and no_evidence classifications always produce score = 0
-    - Negative scores only assigned on clear_opposition (explicit opposition)
-    - Auto-disqualifier gate is never touched
-    """
     if today is None:
         today = date.today()
 
-    # Back-fill evidence_source for all existing entries before enrichment
     for ps in policy_scores:
         if "evidence_source" not in ps:
-            ps["evidence_source"] = _infer_evidence_source(
-                ps.get("position", "no_evidence"),
-                ps.get("evidence", "") or "",
-            )
+            ps["evidence_source"] = _infer_evidence_source(ps.get("position", "no_evidence"), ps.get("evidence"))
+        ps.setdefault("issue_stance", STANCE_INSUFFICIENT if ps.get("position") in {"no_evidence", "insufficient_evidence"} else ps.get("position"))
+        ps.setdefault("proposal_stance", ps.get("issue_stance", STANCE_INSUFFICIENT))
+        ps.setdefault("evidence_items", [])
+        ps.setdefault("stance_details", {
+            "issue_stance": ps.get("issue_stance", STANCE_INSUFFICIENT),
+            "proposal_stance": ps.get("proposal_stance", STANCE_INSUFFICIENT),
+            "confidence": ps.get("confidence", "low"),
+            "support_weight": 0.0,
+            "oppose_weight": 0.0,
+            "has_contradiction": False,
+            "summary": [],
+            "dominant_evidence_summary": ps.get("evidence"),
+            "reason": ps.get("evidence") or "Insufficient reliable evidence.",
+        })
         ps.setdefault("source_url", "")
         ps.setdefault("source_date", "")
 
-    # Identify eligible policies: score == 0 AND position == "no_evidence"
-    zero_policies = [
+    eligible = [
         ps for ps in policy_scores
-        if ps.get("score", 0) == 0 and ps.get("position", "no_evidence") == "no_evidence"
+        if ps.get("score", 0) == 0 and ps.get("position", "no_evidence") in {"no_evidence", "mixed", "insufficient_evidence"}
     ]
 
-    policies_searched = len(zero_policies)
-
     if dry_run:
-        print(
-            f"  [DRY RUN] {member_name} ({state}): "
-            f"{policies_searched} zero-scored policies would be searched:"
-        )
-        for ps in zero_policies:
-            pid = ps["policy_id"]
-            query = _build_search_query(member_name, state, pid)
-            print(f"    Policy {pid:>2}: {POLICY_NAMES.get(pid, '?')}")
-            print(f"             query: {query}")
         return (
             policy_scores,
-            {"total_input": 0, "total_output": 0, "policies_searched": policies_searched},
+            {"total_input": 0, "total_output": 0, "policies_searched": len(eligible)},
         )
-
-    if client is None:
-        client = anthropic.Anthropic(api_key=os.environ.get("ANTHROPIC_API_KEY"))
 
     scores_by_policy = {ps["policy_id"]: ps for ps in policy_scores}
     total_input = 0
     total_output = 0
+    api_key_available = bool(os.environ.get("ANTHROPIC_API_KEY"))
 
-    for ps in zero_policies:
-        pid = ps["policy_id"]
+    for ps in eligible:
+        policy_id = ps["policy_id"]
+        item = _make_issue_source_item(
+            member_name=member_name,
+            state=state,
+            policy_id=policy_id,
+            member_website=member_website,
+        )
+        if item is None:
+            continue
+
+        entry = scores_by_policy[policy_id]
+        aggregated = aggregate_evidence(
+            entry.get("evidence_items", []) + [item],
+            plus_score=POLICY_PLUS_SCORES[policy_id],
+            minus_score=POLICY_MINUS_SCORES[policy_id],
+            policy_name=POLICY_NAMES[policy_id],
+            today=today,
+        )
+
+        entry["score"] = aggregated["score"]
+        entry["position"] = aggregated["position"]
+        entry["issue_stance"] = aggregated["stance_details"]["issue_stance"]
+        entry["proposal_stance"] = aggregated["stance_details"]["proposal_stance"]
+        entry["evidence"] = aggregated["evidence"]
+        entry["sources"] = aggregated["sources"]
+        entry["confidence"] = aggregated["confidence"]
+        entry["evidence_source"] = aggregated["evidence_source"]
+        entry["source_url"] = aggregated["source_url"] or ""
+        entry["source_date"] = aggregated["source_date"] or ""
+        entry["evidence_items"] = aggregated["evidence_items"]
+        entry["stance_details"] = aggregated["stance_details"]
+        entry["stance_label"] = aggregated["stance_label"]
+        entry["confidence_score"] = aggregated["confidence_score"]
+        entry["rationale"] = aggregated["rationale"]
+        entry["contradiction_notes"] = aggregated["contradiction_notes"]
+
+    if client is None and not api_key_available:
+        return (
+            list(scores_by_policy.values()),
+            {"total_input": 0, "total_output": 0, "policies_searched": len(eligible)},
+        )
+
+    for ps in eligible:
+        policy_id = ps["policy_id"]
+        if scores_by_policy[policy_id].get("position") not in {"no_evidence", "mixed", "insufficient_evidence"} or scores_by_policy[policy_id].get("score", 0) != 0:
+            continue
+        if client is None:
+            api_key = os.environ.get("ANTHROPIC_API_KEY")
+            if not api_key:
+                logger.info("Skipping live web search for policy %s because ANTHROPIC_API_KEY is not set.", policy_id)
+                continue
+            client = anthropic.Anthropic(api_key=api_key)
         result = enrich_policy(
             member_name=member_name,
             state=state,
-            policy_id=pid,
+            policy_id=policy_id,
             dry_run=False,
             client=client,
             today=today,
         )
-
         total_input += result.get("inputTokens", 0)
         total_output += result.get("outputTokens", 0)
 
-        classification = result["classification"]
+        item = _make_web_evidence_item(result, member_website=member_website)
+        if item is None:
+            continue
 
-        if classification in ("clear_support", "clear_opposition"):
-            entry = scores_by_policy[pid]
-            entry["score"] = result["score"]
-            entry["position"] = "supports" if classification == "clear_support" else "opposes"
-            entry["evidence"] = result.get("evidence", "")
-            entry["sources"] = [result["sourceUrl"]] if result.get("sourceUrl") else []
-            entry["confidence"] = result.get("confidence", "low")
-            entry["evidence_source"] = "web_search"
-            entry["source_url"] = result.get("sourceUrl", "")
-            entry["source_date"] = result.get("sourceDate", "")
-        elif classification == "ambiguous":
-            # Score stays 0; log but don't update evidence_source
-            logger.debug(
-                "Policy %d ambiguous for %s: %s",
-                pid, member_name, result.get("evidence", "")[:120],
-            )
-        # no_evidence: leave entry unchanged (evidence_source = 'no_evidence' already set)
+        entry = scores_by_policy[policy_id]
+        aggregated = aggregate_evidence(
+            entry.get("evidence_items", []) + [item],
+            plus_score=POLICY_PLUS_SCORES[policy_id],
+            minus_score=POLICY_MINUS_SCORES[policy_id],
+            policy_name=POLICY_NAMES[policy_id],
+            today=today,
+        )
 
-    logger.info(
-        "%s (%s): enriched %d/%d policies — %d in / %d out tokens",
-        member_name, state,
-        sum(
-            1 for ps in zero_policies
-            if scores_by_policy[ps["policy_id"]].get("evidence_source") == "web_search"
-        ),
-        policies_searched,
-        total_input,
-        total_output,
-    )
+        entry["score"] = aggregated["score"]
+        entry["position"] = aggregated["position"]
+        entry["issue_stance"] = aggregated["stance_details"]["issue_stance"]
+        entry["proposal_stance"] = aggregated["stance_details"]["proposal_stance"]
+        entry["evidence"] = aggregated["evidence"]
+        entry["sources"] = aggregated["sources"]
+        entry["confidence"] = aggregated["confidence"]
+        entry["evidence_source"] = aggregated["evidence_source"]
+        entry["source_url"] = aggregated["source_url"] or ""
+        entry["source_date"] = aggregated["source_date"] or ""
+        entry["evidence_items"] = aggregated["evidence_items"]
+        entry["stance_details"] = aggregated["stance_details"]
+        entry["stance_label"] = aggregated["stance_label"]
+        entry["confidence_score"] = aggregated["confidence_score"]
+        entry["rationale"] = aggregated["rationale"]
+        entry["contradiction_notes"] = aggregated["contradiction_notes"]
 
     return (
         list(scores_by_policy.values()),
-        {"total_input": total_input, "total_output": total_output, "policies_searched": policies_searched},
+        {"total_input": total_input, "total_output": total_output, "policies_searched": len(eligible)},
     )

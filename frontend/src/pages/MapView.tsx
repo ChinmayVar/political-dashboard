@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getMapData, getMembers, getStats } from "../api/client";
 import { ColorLegend } from "../components/ColorLegend";
+import { DisqualificationIndicator } from "../components/DisqualificationIndicator";
 import { GradeBadge } from "../components/GradeBadge";
 import { LoadingSpinner } from "../components/LoadingSpinner";
 import { MemberProfileModal } from "../components/MemberProfileModal";
@@ -148,10 +149,8 @@ export function MapView() {
                           {m.score ? (
                             <>
                               <span className="text-sm text-gray-300">{m.score.economic_score}</span>
-                              <GradeBadge grade={m.score.grade} />
-                              {m.score.disqualified && (
-                                <span className="text-xs text-red-400" title="Disqualified">✗</span>
-                              )}
+                              <GradeBadge grade={m.score.grade} disqualified={m.score.disqualified} />
+                              <DisqualificationIndicator score={m.score} compact />
                             </>
                           ) : (
                             <span className="text-xs text-gray-600">—</span>

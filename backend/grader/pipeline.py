@@ -28,6 +28,7 @@ import sys
 from collections import defaultdict, Counter
 from datetime import datetime
 from pathlib import Path
+from typing import Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
@@ -48,6 +49,7 @@ from backend.grader.engine import (
     load_bill_mapping,
     load_disqualifier_mapping,
     load_cosponsorships,
+    missing_cosponsorship_bill_ids,
     score_member,
 )
 from backend.grader.utils import score_to_grade
@@ -79,7 +81,7 @@ def _build_policies_dict(session: Session) -> dict:
 
 def _infer_evidence_source(position: str, evidence: str) -> str:
     """Tag existing bill-based scores with the appropriate evidence_source."""
-    if position == "no_evidence" or not evidence:
+    if position in {"no_evidence", "insufficient_evidence"} or not evidence:
         return "no_evidence"
     ev = (evidence or "").lower()
     if ev.startswith("voted"):
@@ -96,9 +98,17 @@ def _policy_score_kwargs(ps: dict) -> dict:
         policy_id=ps["policy_id"],
         score=ps["score"],
         position=ps["position"],
+        issue_stance=ps.get("issue_stance", "insufficient_evidence"),
+        proposal_stance=ps.get("proposal_stance", ps.get("issue_stance", "insufficient_evidence")),
         evidence=ps.get("evidence") or None,
         sources=ps.get("sources", []),
         confidence=ps.get("confidence", "low"),
+        evidence_items=ps.get("evidence_items", []),
+        stance_details=ps.get("stance_details", {}),
+        stance_label=ps.get("stance_label", "insufficient evidence"),
+        confidence_score=ps.get("confidence_score", 0.0),
+        rationale=ps.get("rationale"),
+        contradiction_notes=ps.get("contradiction_notes", []),
     )
     # New columns — only include if the model supports them (after migration)
     try:
@@ -110,6 +120,22 @@ def _policy_score_kwargs(ps: dict) -> dict:
             kwargs["source_url"] = ps.get("source_url") or None
         if "source_date" in cols:
             kwargs["source_date"] = ps.get("source_date") or None
+        if "issue_stance" not in cols:
+            kwargs.pop("issue_stance", None)
+        if "proposal_stance" not in cols:
+            kwargs.pop("proposal_stance", None)
+        if "evidence_items" not in cols:
+            kwargs.pop("evidence_items", None)
+        if "stance_details" not in cols:
+            kwargs.pop("stance_details", None)
+        if "stance_label" not in cols:
+            kwargs.pop("stance_label", None)
+        if "confidence_score" not in cols:
+            kwargs.pop("confidence_score", None)
+        if "rationale" not in cols:
+            kwargs.pop("rationale", None)
+        if "contradiction_notes" not in cols:
+            kwargs.pop("contradiction_notes", None)
     except Exception:
         pass
     return kwargs
@@ -122,7 +148,7 @@ def _policy_score_kwargs(ps: dict) -> dict:
 def run_pipeline(
     enrichment: bool = False,
     dry_run: bool = False,
-    member_id_filter: str | None = None,
+    member_id_filter: Optional[str] = None,
 ) -> None:
     print("=" * 60)
     print("Political Dashboard — Grading Pipeline")
@@ -146,6 +172,13 @@ def run_pipeline(
     bill_mapping = load_bill_mapping(BILL_MAPPING_PATH)
     disq_mapping = load_disqualifier_mapping(DISQ_MAPPING_PATH)
     cosponsorships = load_cosponsorships(COSPONSORSHIPS_PATH)
+    missing_bill_ids = missing_cosponsorship_bill_ids(bill_mapping, cosponsorships)
+    if missing_bill_ids:
+        print("ERROR: data/cosponsorships.json is missing mapped bills:")
+        for bill_id in missing_bill_ids:
+            print(f"  - {bill_id}")
+        print("Run: python3 scripts/fetch_cosponsorships.py")
+        sys.exit(1)
 
     print(f"  Bill mapping:         {len(bill_mapping)} economic policies")
     print(f"  Disqualifier mapping: {len(disq_mapping)} disqualifiers")
@@ -156,13 +189,13 @@ def run_pipeline(
     # ------------------------------------------------------------------
     anthropic_client = None
     if enrichment and not dry_run:
-        import anthropic as _anthropic
         api_key = os.environ.get("ANTHROPIC_API_KEY")
-        if not api_key:
-            print("ERROR: ANTHROPIC_API_KEY environment variable not set.")
-            sys.exit(1)
-        anthropic_client = _anthropic.Anthropic(api_key=api_key)
-        print("  Anthropic client:     initialized")
+        if api_key:
+            import anthropic as _anthropic
+            anthropic_client = _anthropic.Anthropic(api_key=api_key)
+            print("  Anthropic client:     initialized")
+        else:
+            print("  Anthropic client:     unavailable (canonical issue sources only)")
 
     with Session(engine) as session:
         # ------------------------------------------------------------------
@@ -256,6 +289,7 @@ def run_pipeline(
                     member_name=full_name,
                     state=member_snap["state"],
                     policy_scores=result["policy_scores"],
+                    member_website=member.website,
                     dry_run=dry_run,
                     client=anthropic_client,
                     today=date.today(),
@@ -350,10 +384,10 @@ def run_pipeline(
         print("\n" + "=" * 60)
         total = len(all_scored)
         disq_count = sum(1 for _, r in all_scored if r["disqualified"])
-        web_search_fills = sum(
+        enrichment_fills = sum(
             1 for _, r in all_scored
             for ps in r["policy_scores"]
-            if ps.get("evidence_source") == "web_search"
+            if ps.get("evidence_source") in {"web_search", "news_report", "official_statement", "issue_organization"}
         )
         grade_counter: Counter = Counter(
             r["grade"] for _, r in all_scored if not r["disqualified"]
@@ -361,7 +395,7 @@ def run_pipeline(
         print(f"Graded: {total} member(s)")
         print(f"Disqualified: {disq_count}/{total}")
         if enrichment:
-            print(f"Web search fills: {web_search_fills} policy entries updated")
+            print(f"Enrichment fills: {enrichment_fills} policy entries updated")
         print("Grade distribution (non-disqualified):")
         from backend.grader.utils import GRADE_ORDER
         for grade in GRADE_ORDER:

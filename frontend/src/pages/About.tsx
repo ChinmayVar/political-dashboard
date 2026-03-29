@@ -22,7 +22,8 @@ export function About() {
               <p className="text-gray-400 leading-relaxed">
                 Binary pass/fail on 6 table-stakes progressive positions: party affiliation, trans
                 rights, same-sex marriage, abortion rights, universal healthcare, and voting rights.
-                Any single failure marks a member as disqualified (still scored, but flagged ❌).
+                Any single failure marks a member as disqualified. The dashboard still shows the
+                score and grade, but adds reason-specific indicators explaining the flag.
               </p>
             </div>
             <div>

@@ -17,18 +17,49 @@ class PolicyOut(BaseModel):
 
 
 class PolicyScoreOut(BaseModel):
+    class EvidenceItemOut(BaseModel):
+        direction: str
+        summary: str
+        evidence_type: str
+        evidence_source: str
+        source_quality: str
+        source_url: Optional[str] = None
+        source_date: Optional[str] = None
+        sources: list[str] = Field(default_factory=list)
+        scope: str
+        weight: float
+        confidence: str
+
+    class StanceDetailsOut(BaseModel):
+        issue_stance: str
+        proposal_stance: str
+        confidence: str
+        support_weight: float
+        oppose_weight: float
+        has_contradiction: bool
+        summary: list[str] = Field(default_factory=list)
+        dominant_evidence_summary: Optional[str] = None
+
     policy_id: int
     policy_name: str
     score: int
     max_score: int
     min_score: int
     position: str
+    issue_stance: str = "insufficient_evidence"
+    proposal_stance: str = "insufficient_evidence"
     evidence: Optional[str] = None
     sources: list[str] = Field(default_factory=list)
     confidence: str
+    stance_label: str = "insufficient evidence"
+    confidence_score: float = 0.0
+    rationale: Optional[str] = None
+    contradiction_notes: list[str] = Field(default_factory=list)
     evidence_source: str = "no_evidence"
     source_url: Optional[str] = None
     source_date: Optional[str] = None
+    evidence_items: list[EvidenceItemOut] = Field(default_factory=list)
+    stance_details: StanceDetailsOut
 
     model_config = {"from_attributes": True}
 
@@ -74,8 +105,10 @@ class MemberBrief(BaseModel):
     chamber: str
     party: str
     photo_url: Optional[str] = None
+    photo_url_candidates: list[str] = Field(default_factory=list)
     in_office: bool
     score: Optional[MemberScoreOut] = None
+    disqualifier_checks: list[DisqualifierCheckOut] = Field(default_factory=list)
 
     model_config = {"from_attributes": True}
 
@@ -89,6 +122,7 @@ class MemberDetail(BaseModel):
     chamber: str
     party: str
     photo_url: Optional[str] = None
+    photo_url_candidates: list[str] = Field(default_factory=list)
     website: Optional[str] = None
     in_office: bool
     congress_start_year: Optional[int] = None

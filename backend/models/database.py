@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Optional
 from sqlalchemy import (
     Boolean, DateTime, Float, ForeignKey, Integer, String, Text,
-    create_engine, func
+    create_engine, func, inspect, text
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from sqlalchemy.types import JSON
@@ -91,13 +91,21 @@ class PolicyScore(Base):
     member_id: Mapped[str] = mapped_column(String, ForeignKey("members.id"))
     policy_id: Mapped[int] = mapped_column(Integer, ForeignKey("policies.id"))
     score: Mapped[int] = mapped_column(Integer, default=0)
-    position: Mapped[str] = mapped_column(String, default="no_evidence")  # supports|opposes|no_evidence
+    position: Mapped[str] = mapped_column(String, default="no_evidence")  # supports|opposes|mixed|proposal_specific|insufficient_evidence|no_evidence
+    issue_stance: Mapped[str] = mapped_column(String, default="insufficient_evidence")
+    proposal_stance: Mapped[str] = mapped_column(String, default="insufficient_evidence")
     evidence: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     sources: Mapped[list] = mapped_column(JSON, default=list)
     confidence: Mapped[str] = mapped_column(String, default="low")
     evidence_source: Mapped[str] = mapped_column(String, default="no_evidence")  # bill_vote|cosponsorship|floor_statement|web_search|no_evidence
     source_url: Mapped[Optional[str]] = mapped_column(String, nullable=True)
     source_date: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    stance_label: Mapped[str] = mapped_column(String, default="insufficient evidence")
+    confidence_score: Mapped[float] = mapped_column(Float, default=0.0)
+    rationale: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    evidence_items: Mapped[list] = mapped_column(JSON, default=list)
+    stance_details: Mapped[dict] = mapped_column(JSON, default=dict)
+    contradiction_notes: Mapped[list] = mapped_column(JSON, default=list)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=func.now(), onupdate=func.now())
 
@@ -139,3 +147,27 @@ class VotingRecord(Base):
 
 def init_db():
     Base.metadata.create_all(bind=engine)
+    _ensure_runtime_columns()
+
+
+def _ensure_runtime_columns() -> None:
+    inspector = inspect(engine)
+    if "policy_scores" not in inspector.get_table_names():
+        return
+
+    existing_columns = {column["name"] for column in inspector.get_columns("policy_scores")}
+    additions = {
+        "issue_stance": "ALTER TABLE policy_scores ADD COLUMN issue_stance TEXT DEFAULT 'insufficient_evidence'",
+        "proposal_stance": "ALTER TABLE policy_scores ADD COLUMN proposal_stance TEXT DEFAULT 'insufficient_evidence'",
+        "evidence_items": "ALTER TABLE policy_scores ADD COLUMN evidence_items JSON DEFAULT '[]'",
+        "stance_details": "ALTER TABLE policy_scores ADD COLUMN stance_details JSON DEFAULT '{}'",
+        "stance_label": "ALTER TABLE policy_scores ADD COLUMN stance_label TEXT DEFAULT 'insufficient evidence'",
+        "confidence_score": "ALTER TABLE policy_scores ADD COLUMN confidence_score FLOAT DEFAULT 0",
+        "rationale": "ALTER TABLE policy_scores ADD COLUMN rationale TEXT",
+        "contradiction_notes": "ALTER TABLE policy_scores ADD COLUMN contradiction_notes JSON DEFAULT '[]'",
+    }
+
+    with engine.begin() as conn:
+        for column_name, ddl in additions.items():
+            if column_name not in existing_columns:
+                conn.execute(text(ddl))

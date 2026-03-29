@@ -21,9 +21,9 @@ const sizeClasses = {
 
 export function GradeBadge({ grade, disqualified = false, size = "md" }: GradeBadgeProps) {
   const colorClass = gradeColors[grade] ?? "bg-gray-400 text-white";
+  const ringClass = disqualified ? "ring-1 ring-amber-300/50 ring-inset" : "";
   return (
-    <span className={`inline-flex items-center gap-1 ${colorClass} ${sizeClasses[size]}`}>
-      {disqualified && <span title="Disqualified">❌</span>}
+    <span className={`inline-flex items-center gap-1 ${colorClass} ${ringClass} ${sizeClasses[size]}`}>
       {grade}
     </span>
   );

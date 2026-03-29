@@ -1,7 +1,9 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { getMember } from "../api/client";
+import { DisqualificationIndicator } from "./DisqualificationIndicator";
 import { GradeBadge } from "./GradeBadge";
 import { LoadingSpinner } from "./LoadingSpinner";
+import { MemberPhoto } from "./MemberPhoto";
 import type { MemberDetail, PolicyScore } from "../types";
 
 interface MemberProfileModalProps {
@@ -14,7 +16,11 @@ function PositionBadge({ position }: { position: PolicyScore["position"] }) {
     return <span className="text-xs font-medium text-emerald-400">Supports</span>;
   if (position === "opposes")
     return <span className="text-xs font-medium text-red-400">Opposes</span>;
-  return <span className="text-xs font-medium text-gray-500">No evidence</span>;
+  if (position === "mixed")
+    return <span className="text-xs font-medium text-amber-300">Mixed / proposal-specific</span>;
+  if (position === "proposal_specific")
+    return <span className="text-xs font-medium text-sky-300">Mixed / proposal-specific</span>;
+  return <span className="text-xs font-medium text-gray-500">Insufficient evidence</span>;
 }
 
 function ConfidenceDot({ confidence }: { confidence: string }) {
@@ -34,9 +40,13 @@ function ConfidenceDot({ confidence }: { confidence: string }) {
 function EvidenceSourceBadge({ source }: { source: PolicyScore["evidence_source"] }) {
   const classes: Record<PolicyScore["evidence_source"], string> = {
     bill_vote: "bg-sky-500/15 text-sky-300 border-sky-500/30",
+    sponsorship: "bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/30",
     cosponsorship: "bg-violet-500/15 text-violet-300 border-violet-500/30",
     web_search: "bg-amber-500/15 text-amber-300 border-amber-500/30",
+    news_report: "bg-orange-500/15 text-orange-300 border-orange-500/30",
     floor_statement: "bg-cyan-500/15 text-cyan-300 border-cyan-500/30",
+    official_statement: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
+    issue_organization: "bg-teal-500/15 text-teal-300 border-teal-500/30",
     no_evidence: "bg-gray-500/15 text-gray-400 border-gray-500/30",
   };
 
@@ -45,6 +55,21 @@ function EvidenceSourceBadge({ source }: { source: PolicyScore["evidence_source"
       {source}
     </span>
   );
+}
+
+function StanceChip({ label, stance }: { label: string; stance: PolicyScore["issue_stance"] }) {
+  const tone =
+    stance === "supports"
+      ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/20"
+      : stance === "opposes"
+      ? "bg-red-500/10 text-red-300 border-red-500/20"
+      : stance === "mixed"
+      ? "bg-amber-500/10 text-amber-300 border-amber-500/20"
+      : stance === "proposal_specific"
+      ? "bg-sky-500/10 text-sky-300 border-sky-500/20"
+      : "bg-gray-500/10 text-gray-400 border-gray-500/20";
+  const text = stance.replace("_", " ");
+  return <span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] ${tone}`}>{label}: {text}</span>;
 }
 
 function ScoreBar({ score, maxScore, minScore }: { score: number; maxScore: number; minScore: number }) {
@@ -101,7 +126,7 @@ export function MemberProfileModal({ memberId, onClose }: MemberProfileModalProp
   }
 
   const score = member?.score;
-  const scored = member?.policy_scores.filter((ps) => ps.position !== "no_evidence") ?? [];
+  const scored = member?.policy_scores.filter((ps) => !["no_evidence", "insufficient_evidence"].includes(ps.position)) ?? [];
   const totalScore = score?.economic_score ?? 0;
 
   return (
@@ -137,17 +162,15 @@ export function MemberProfileModal({ memberId, onClose }: MemberProfileModalProp
             {/* Header */}
             <div className="p-6 border-b border-gray-700/50">
               <div className="flex gap-4 items-start pr-8">
-                {member.photo_url ? (
-                  <img
-                    src={member.photo_url}
-                    alt={`${member.first_name} ${member.last_name}`}
-                    className="w-16 h-16 rounded-full object-cover bg-gray-700 shrink-0"
-                  />
-                ) : (
-                  <div className="w-16 h-16 rounded-full bg-gray-700 flex items-center justify-center text-xl text-gray-400 shrink-0">
-                    {member.first_name[0]}{member.last_name[0]}
-                  </div>
-                )}
+                <MemberPhoto
+                  memberId={member.id}
+                  firstName={member.first_name}
+                  lastName={member.last_name}
+                  photoUrl={member.photo_url}
+                  photoUrlCandidates={member.photo_url_candidates}
+                  className="w-16 h-16 rounded-full object-cover bg-gray-700 shrink-0"
+                  fallbackClassName="w-16 h-16 rounded-full bg-gray-700 flex items-center justify-center text-xl text-gray-400 shrink-0"
+                />
                 <div className="flex-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <h2 className="text-xl font-bold text-white">
@@ -156,6 +179,7 @@ export function MemberProfileModal({ memberId, onClose }: MemberProfileModalProp
                     {score && (
                       <GradeBadge grade={score.grade} disqualified={score.disqualified} size="md" />
                     )}
+                    {score && <DisqualificationIndicator score={score} checks={member.disqualifier_checks} compact />}
                   </div>
                   <p className="text-gray-400 text-sm mt-0.5 capitalize">
                     {member.chamber} · {member.state}
@@ -199,19 +223,13 @@ export function MemberProfileModal({ memberId, onClose }: MemberProfileModalProp
 
               {/* Disqualifier warning */}
               {score?.disqualified && (
-                <div className="mt-4 bg-red-950 border border-red-800/50 rounded-xl px-4 py-3">
-                  <p className="text-sm font-semibold text-red-300">
-                    ❌ Social baseline disqualification
-                  </p>
-                  {score.disqualifier_reasons.length > 0 && (
-                    <ul className="mt-1.5 text-xs text-red-400 list-disc list-inside space-y-0.5">
-                      {score.disqualifier_reasons.map((r, i) => (
-                        <li key={i}>{r}</li>
-                      ))}
-                    </ul>
-                  )}
-                  <p className="mt-1.5 text-xs text-red-600">
-                    Economic score is shown but this member is outside the target population.
+                <div className="mt-4 rounded-xl border border-amber-500/20 bg-amber-500/10 px-4 py-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-sm font-semibold text-amber-100">Disqualification reasons</p>
+                    <DisqualificationIndicator score={score} checks={member.disqualifier_checks} />
+                  </div>
+                  <p className="mt-1.5 text-xs text-amber-100/75">
+                    This is descriptive, not a score override. The economic grade and score remain visible in the dashboard.
                   </p>
                 </div>
               )}
@@ -287,6 +305,8 @@ export function MemberProfileModal({ memberId, onClose }: MemberProfileModalProp
                             <td colSpan={5} className="px-6 py-3">
                               <div className="mb-2 flex flex-wrap items-center gap-2">
                                 <EvidenceSourceBadge source={ps.evidence_source} />
+                                <StanceChip label="Issue" stance={ps.issue_stance} />
+                                <StanceChip label="Proposal" stance={ps.proposal_stance} />
                                 <span className="inline-flex items-center gap-1 rounded-full border border-gray-600 px-2 py-0.5 text-[11px] text-gray-300">
                                   <ConfidenceDot confidence={ps.confidence} />
                                   {ps.confidence}
@@ -304,6 +324,47 @@ export function MemberProfileModal({ memberId, onClose }: MemberProfileModalProp
                                   {ps.evidence}
                                 </p>
                               ) : null}
+                              {ps.rationale && (
+                                <p className="mb-1.5 text-xs text-gray-400">
+                                  <span className="text-gray-500 font-medium">Why: </span>
+                                  {ps.rationale}
+                                </p>
+                              )}
+                              {ps.stance_details.has_contradiction && (
+                                <p className="mb-1.5 text-xs text-amber-300">
+                                  Conflicting evidence detected. The system is intentionally not collapsing this to a hard binary.
+                                </p>
+                              )}
+                              {ps.stance_details.summary.map((line) => (
+                                <p key={line} className="mb-1 text-[11px] text-gray-500">{line}</p>
+                              ))}
+                              {ps.evidence_items.length > 0 && (
+                                <div className="mt-3 space-y-2">
+                                  {ps.evidence_items.map((item, index) => (
+                                    <div key={`${ps.policy_id}-${index}`} className="rounded-lg border border-gray-700/60 bg-gray-900/60 px-3 py-2">
+                                      <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                                        <span className={item.direction === "support" ? "text-emerald-300" : "text-red-300"}>
+                                          {item.direction}
+                                        </span>
+                                        <span className="text-gray-500">{item.evidence_type}</span>
+                                        <span className="text-gray-500">{item.source_quality.replace("_", " ")}</span>
+                                        <span className="text-gray-500">weight {item.weight.toFixed(1)}</span>
+                                      </div>
+                                      <p className="mt-1 text-xs text-gray-300">{item.summary}</p>
+                                      {item.source_url && (
+                                        <a
+                                          href={item.source_url}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="mt-1 inline-block text-[11px] text-blue-400 hover:underline"
+                                        >
+                                          Open source
+                                        </a>
+                                      )}
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
                               {ps.sources.length > 0 && (
                                 <p className="text-xs text-gray-500">
                                   <span className="font-medium">Sources: </span>

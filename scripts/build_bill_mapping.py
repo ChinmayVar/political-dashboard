@@ -22,6 +22,7 @@ import json
 import time
 import argparse
 import hashlib
+import re
 from pathlib import Path
 from typing import Optional
 
@@ -85,6 +86,19 @@ def validate_bill(bill: dict) -> bool:
     return result is not None
 
 
+def official_bill_title(bill: dict) -> str:
+    """Return the current official Congress.gov title for a mapped bill."""
+    congress = bill.get("congress")
+    btype = bill.get("type")
+    number = bill.get("number")
+    if not all([congress, btype, number]):
+        return ""
+    result = api_get(f"/bill/{congress}/{btype}/{number}")
+    if not result:
+        return ""
+    return result.get("bill", {}).get("title", "")
+
+
 def search_bills(congress: int, query: str, limit: int = 20) -> list[dict]:
     """Search Congress.gov for bills matching a query."""
     result = api_get(f"/bill/{congress}", {"query": query, "limit": limit, "sort": "relevance"})
@@ -109,6 +123,29 @@ def make_bill_id(congress: int, btype: str, number: str) -> str:
 
 def bills_already_mapped(mapping: dict, policy_id: str) -> set[str]:
     return {b["bill_id"] for b in mapping.get(policy_id, {}).get("bills", [])}
+
+
+def _normalize_title(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", text.lower()).strip()
+
+
+def candidate_matches_policy(policy_data: dict, title: str) -> bool:
+    """
+    Only auto-add search results whose titles clearly match the policy terms.
+
+    The search API returns many false positives for broad issue keywords. If the
+    title does not directly match the policy vocabulary, leave it for manual
+    curation instead of polluting the linkage set.
+    """
+    normalized_title = _normalize_title(title)
+    if not normalized_title:
+        return False
+
+    for term in policy_data.get("search_terms", []):
+        normalized_term = _normalize_title(term)
+        if normalized_term and normalized_term in normalized_title:
+            return True
+    return False
 
 
 def main():
@@ -140,6 +177,10 @@ def main():
                 bill_id = bill["bill_id"]
                 exists = validate_bill(bill)
                 if exists:
+                    current_title = official_bill_title(bill)
+                    if current_title and bill.get("title") != current_title:
+                        print(f"  [{policy_id}] ↺ {bill_id} — title updated to official Congress.gov title")
+                        bill["title"] = current_title
                     valid_bills.append(bill)
                     print(f"  [{policy_id}] ✓ {bill_id}")
                 else:
@@ -170,6 +211,8 @@ def main():
                         if bill_id in existing_ids:
                             continue
                         title = r.get("title", "")
+                        if not candidate_matches_policy(policy_data, title):
+                            continue
                         new_bill = {
                             "bill_id": bill_id,
                             "title": title,

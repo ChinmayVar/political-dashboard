@@ -85,12 +85,13 @@ USER_PROMPT_TEMPLATE = """Search for evidence of this member's position on the f
 **Positive point value:** +{plus_score}
 **Negative point value:** {minus_score}
 **Suggested search query:** {search_query}
+**Canonical issue-specific pages to check if useful:** {authoritative_sources}
 
 Today's date: {today_date}
 
 Instructions:
 1. Use the web_search tool to search for "{member_name}" {state} and the policy keywords.
-2. Look for direct quotes, op-eds, floor statements, press releases, or documented interviews.
+2. Look for direct quotes, op-eds, floor statements, press releases, documented interviews, or canonical issue pages that quote or cite attributable evidence.
 3. Apply the sufficiency test from the system prompt to every result.
 4. Return ONLY a JSON object — no other text.
 

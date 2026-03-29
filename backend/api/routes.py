@@ -21,6 +21,42 @@ from backend.grader.utils import best_grade, GRADE_ORDER
 from backend.models.database import Disqualifier, Member, MemberScore, Policy, PolicyScore, DisqualifierCheck
 
 router = APIRouter()
+ARCHIVE_PHOTO_HOST = "https://unitedstates.github.io/images/congress/225x275"
+
+
+def _resolved_photo_urls(member: Member) -> list[str]:
+    member_id = (member.id or "").strip()
+    if not member_id:
+        return []
+
+    stored_photo = (member.photo_url or "").strip()
+    chamber = (member.chamber or "").lower()
+    candidates = [f"{ARCHIVE_PHOTO_HOST}/{member_id.upper()}.jpg"]
+    if chamber == "house":
+        candidates.extend([
+            f"https://clerk.house.gov/images/members/{member_id.upper()}.jpg",
+            f"https://www.congress.gov/img/member/{member_id.upper()}_200.jpg",
+            f"https://bioguide.congress.gov/bioguide/photo/{member_id[0].upper()}/{member_id.upper()}.jpg",
+            stored_photo or None,
+        ])
+    else:
+        candidates.extend([
+            f"https://www.congress.gov/img/member/{member_id.upper()}_200.jpg",
+            f"https://bioguide.congress.gov/bioguide/photo/{member_id[0].upper()}/{member_id.upper()}.jpg",
+            stored_photo or None,
+        ])
+    candidates.extend([
+        f"https://www.congress.gov/img/member/{member_id.lower()}_200.jpg",
+    ])
+
+    deduped: list[str] = []
+    seen: set[str] = set()
+    for candidate in candidates:
+        if not candidate or candidate in seen:
+            continue
+        seen.add(candidate)
+        deduped.append(candidate)
+    return deduped
 
 
 def _resolved_evidence_source(policy_score: PolicyScore) -> str:
@@ -35,6 +71,23 @@ def _resolved_evidence_source(policy_score: PolicyScore) -> str:
     if evidence:
         return "floor_statement"
     return "no_evidence"
+
+
+def _default_stance_details(policy_score: PolicyScore) -> dict:
+    issue_stance = getattr(policy_score, "issue_stance", None) or (
+        "insufficient_evidence" if policy_score.position in {"no_evidence", "insufficient_evidence"} else policy_score.position
+    )
+    proposal_stance = getattr(policy_score, "proposal_stance", None) or issue_stance
+    return {
+        "issue_stance": issue_stance,
+        "proposal_stance": proposal_stance,
+        "confidence": policy_score.confidence,
+        "support_weight": 0.0,
+        "oppose_weight": 0.0,
+        "has_contradiction": False,
+        "summary": [getattr(policy_score, "rationale", None)] if getattr(policy_score, "rationale", None) else [],
+        "dominant_evidence_summary": policy_score.evidence,
+    }
 
 
 @router.get("/health", response_model=HealthResponse)
@@ -71,7 +124,7 @@ def list_members(
     stmt = (
         select(Member)
         .outerjoin(MemberScore, Member.id == MemberScore.member_id)
-        .options(selectinload(Member.score))
+        .options(selectinload(Member.score), selectinload(Member.disqualifier_checks).selectinload(DisqualifierCheck.disqualifier))
     )
 
     if chamber:
@@ -102,7 +155,22 @@ def list_members(
         total=total,
         page=page,
         page_size=page_size,
-        members=members,
+        members=[
+            MemberBrief(
+                id=member.id,
+                first_name=member.first_name,
+                last_name=member.last_name,
+                state=member.state,
+                district=member.district,
+                chamber=member.chamber,
+                party=member.party,
+                photo_url=_resolved_photo_urls(member)[0] if _resolved_photo_urls(member) else None,
+                photo_url_candidates=_resolved_photo_urls(member),
+                in_office=member.in_office,
+                score=member.score,
+            )
+            for member in members
+        ],
     )
 
 
@@ -129,12 +197,20 @@ def get_member(member_id: str, db: Session = Depends(get_db)):
             max_score=ps.policy.plus_score,
             min_score=ps.policy.minus_score,
             position=ps.position,
+            issue_stance=ps.issue_stance,
+            proposal_stance=ps.proposal_stance,
             evidence=ps.evidence,
             sources=ps.sources or [],
             confidence=ps.confidence,
+            stance_label=getattr(ps, "stance_label", None) or ps.position.replace("_", " "),
+            confidence_score=getattr(ps, "confidence_score", 0.0) or 0.0,
+            rationale=getattr(ps, "rationale", None),
+            contradiction_notes=getattr(ps, "contradiction_notes", None) or [],
             evidence_source=_resolved_evidence_source(ps),
             source_url=ps.source_url or (ps.sources[0] if ps.sources else None),
             source_date=ps.source_date,
+            evidence_items=ps.evidence_items or [],
+            stance_details=ps.stance_details or _default_stance_details(ps),
         )
         for ps in member.policy_scores
     ]
@@ -158,7 +234,8 @@ def get_member(member_id: str, db: Session = Depends(get_db)):
         district=member.district,
         chamber=member.chamber,
         party=member.party,
-        photo_url=member.photo_url,
+        photo_url=_resolved_photo_urls(member)[0] if _resolved_photo_urls(member) else None,
+        photo_url_candidates=_resolved_photo_urls(member),
         website=member.website,
         in_office=member.in_office,
         congress_start_year=member.congress_start_year,

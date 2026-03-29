@@ -10,15 +10,15 @@ Disqualifier results:
 Grade distribution (among non-disqualified):
   A+:  0 members
   A:   1 members
-  B:   7 members
-  C:   32 members
-  D:   46 members
-  F:   2 members
+  B:   10 members
+  C:   39 members
+  D:   37 members
+  F:   1 members
 
 Score range: -3 — 45
-Average score: 12.0
-Members with economic signals: 217/264
-Members with zero economic evidence (all 0s): 47/264
+Average score: 13.0
+Members with economic signals: 219/264
+Members with zero economic evidence (all 0s): 45/264
 
 Top 10 by score (non-disqualified):
    1. Joe Neguse (CO-2) — Score: 45, Grade: A
@@ -26,22 +26,22 @@ Top 10 by score (non-disqualified):
    3. Eleanor Norton (DC-0) — Score: 36, Grade: B
    4. Chellie Pingree (ME-1) — Score: 34, Grade: B
    5. Tammy Baldwin (WI) — Score: 33, Grade: B
-   6. Salud Carbajal (CA-24) — Score: 32, Grade: B
-   7. Jahana Hayes (CT-5) — Score: 30, Grade: B
-   8. Alma Adams (NC-12) — Score: 28, Grade: B
-   9. Ted Lieu (CA-36) — Score: 27, Grade: C
-  10. André Carson (IN-7) — Score: 26, Grade: C
+   6. Pramila Jayapal (WA-7) — Score: 33, Grade: B
+   7. Salud Carbajal (CA-24) — Score: 32, Grade: B
+   8. Jerrold Nadler (NY-12) — Score: 31, Grade: B
+   9. Jahana Hayes (CT-5) — Score: 30, Grade: B
+  10. Adam Schiff (CA) — Score: 29, Grade: B
 
 Top 10 by score (disqualified — score shown but flagged):
    1. Deborah Ross (NC-2) — Score: 41, Grade: A ❌ (Universal healthcare — No cosponsorship or voting evidence found — manual review required)
    2. Raja Krishnamoorthi (IL-8) — Score: 36, Grade: B ❌ (Universal healthcare — No cosponsorship or voting evidence found — manual review required)
    3. Jared Huffman (CA-2) — Score: 31, Grade: B ❌ (Same-sex marriage — No cosponsorship or voting evidence found — manual review required)
-   4. Greg Landsman (OH-1) — Score: 27, Grade: C ❌ (Same-sex marriage — No cosponsorship or voting evidence found — manual review required)
-   5. Scott Peters (CA-50) — Score: 26, Grade: C ❌ (Universal healthcare — No cosponsorship or voting evidence found — manual review required)
-   6. Lucy McBath (GA-6) — Score: 26, Grade: C ❌ (Same-sex marriage — No cosponsorship or voting evidence found — manual review required)
-   7. Andrea Salinas (OR-6) — Score: 26, Grade: C ❌ (Same-sex marriage — No cosponsorship or voting evidence found — manual review required)
-   8. Jim Costa (CA-21) — Score: 24, Grade: C ❌ (Universal healthcare — No cosponsorship or voting evidence found — manual review required)
-   9. Debbie Wasserman Schultz (FL-25) — Score: 24, Grade: C ❌ (Universal healthcare — No cosponsorship or voting evidence found — manual review required)
-  10. Kim Schrier (WA-8) — Score: 24, Grade: C ❌ (Universal healthcare — No cosponsorship or voting evidence found — manual review required)
+   4. Madeleine Dean (PA-4) — Score: 27, Grade: C ❌ (Universal healthcare — No cosponsorship or voting evidence found — manual review required)
+   5. Chrissy Houlahan (PA-6) — Score: 27, Grade: C ❌ (Same-sex marriage — No cosponsorship or voting evidence found — manual review required)
+   6. Greg Landsman (OH-1) — Score: 27, Grade: C ❌ (Same-sex marriage — No cosponsorship or voting evidence found — manual review required)
+   7. Scott Peters (CA-50) — Score: 26, Grade: C ❌ (Universal healthcare — No cosponsorship or voting evidence found — manual review required)
+   8. Lucy McBath (GA-6) — Score: 26, Grade: C ❌ (Same-sex marriage — No cosponsorship or voting evidence found — manual review required)
+   9. Andrea Salinas (OR-6) — Score: 26, Grade: C ❌ (Same-sex marriage — No cosponsorship or voting evidence found — manual review required)
+  10. Jim Costa (CA-21) — Score: 24, Grade: C ❌ (Universal healthcare — No cosponsorship or voting evidence found — manual review required)
 
 ========================================================

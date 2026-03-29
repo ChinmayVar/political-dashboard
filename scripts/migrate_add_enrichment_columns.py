@@ -29,6 +29,14 @@ def main() -> None:
 
     migrations = [
         (
+            "issue_stance",
+            "ALTER TABLE policy_scores ADD COLUMN issue_stance TEXT DEFAULT 'insufficient_evidence'",
+        ),
+        (
+            "proposal_stance",
+            "ALTER TABLE policy_scores ADD COLUMN proposal_stance TEXT DEFAULT 'insufficient_evidence'",
+        ),
+        (
             "evidence_source",
             "ALTER TABLE policy_scores ADD COLUMN evidence_source TEXT DEFAULT 'no_evidence'",
         ),
@@ -39,6 +47,14 @@ def main() -> None:
         (
             "source_date",
             "ALTER TABLE policy_scores ADD COLUMN source_date TEXT",
+        ),
+        (
+            "evidence_items",
+            "ALTER TABLE policy_scores ADD COLUMN evidence_items JSON DEFAULT '[]'",
+        ),
+        (
+            "stance_details",
+            "ALTER TABLE policy_scores ADD COLUMN stance_details JSON DEFAULT '{}'",
         ),
     ]
 

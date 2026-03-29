@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 from typing import Optional
 
+from backend.grader.stance import aggregate_evidence, make_evidence_item
 from backend.grader.utils import score_to_grade
 
 
@@ -24,6 +25,17 @@ def load_disqualifier_mapping(path: str = "data/disqualifier_mapping.json") -> d
 
 def load_cosponsorships(path: str = "data/cosponsorships.json") -> dict:
     return json.loads(Path(path).read_text())
+
+
+def missing_cosponsorship_bill_ids(bill_mapping: dict, cosponsorships: dict) -> list[str]:
+    """Return mapped bill IDs that are missing from the cosponsorship dataset."""
+    missing: set[str] = set()
+    for policy_data in bill_mapping.values():
+        for bill in policy_data.get("bills", []):
+            bill_id = bill.get("bill_id")
+            if bill_id and bill_id not in cosponsorships:
+                missing.add(bill_id)
+    return sorted(missing)
 
 
 # ---------------------------------------------------------------------------
@@ -131,78 +143,113 @@ def determine_position(
 ) -> tuple:
     """
     Determine member's position on a policy.
-    Returns (position, evidence, sources, confidence, conflicts).
-
-    Priority: vote (0) > primary cosponsor (1) > secondary cosponsor (2).
-    Conflict resolution: lower priority number wins; support breaks ties.
+    Returns a normalized stance payload.
     """
     member_votes = voting_records.get(member_id, {})
-
-    # Signals: (priority, direction, evidence, confidence)
-    # priority: 0=vote, 1=primary cosponsor, 2=secondary cosponsor
-    support_signals = []
-    oppose_signals = []
+    evidence_items = []
 
     for bill in bills:
         bill_id = bill["bill_id"]
         signal = bill["signal"]
-        weight = bill["weight"]
         title = bill.get("title", bill_id)
         bill_ref = _format_bill_ref(bill)
-
-        conf_for_weight = "high" if weight == "primary" else "medium"
-        cosponsor_priority = 1 if weight == "primary" else 2
 
         # 1. Voting record (priority 0, always high confidence)
         vote = member_votes.get(bill_id)
         if vote and vote.lower() in ("yes", "no"):
             vote_lower = vote.lower()
             if signal == "support" and vote_lower == "yes":
-                support_signals.append((0, f"Voted Yes on {bill_ref} ({title})", "high"))
+                evidence_items.append(make_evidence_item(
+                    direction="support",
+                    summary=f"Voted Yes on {bill_ref} ({title})",
+                    evidence_type="bill_vote",
+                    evidence_source="bill_vote",
+                    proposal_name=bill_ref,
+                ))
             elif signal == "support" and vote_lower == "no":
-                oppose_signals.append((0, f"Voted No on {bill_ref} ({title})", "high"))
+                evidence_items.append(make_evidence_item(
+                    direction="oppose",
+                    summary=f"Voted No on {bill_ref} ({title})",
+                    evidence_type="bill_vote",
+                    evidence_source="bill_vote",
+                    scope="proposal",
+                    proposal_name=bill_ref,
+                ))
             elif signal == "oppose" and vote_lower == "yes":
-                oppose_signals.append((0, f"Voted Yes on opposing bill {bill_ref} ({title})", "high"))
+                evidence_items.append(make_evidence_item(
+                    direction="oppose",
+                    summary=f"Voted Yes on opposing bill {bill_ref} ({title})",
+                    evidence_type="bill_vote",
+                    evidence_source="bill_vote",
+                    scope="proposal",
+                    proposal_name=bill_ref,
+                ))
             elif signal == "oppose" and vote_lower == "no":
-                support_signals.append((0, f"Voted No on opposing bill {bill_ref} ({title})", "high"))
+                evidence_items.append(make_evidence_item(
+                    direction="support",
+                    summary=f"Voted No on opposing bill {bill_ref} ({title})",
+                    evidence_type="bill_vote",
+                    evidence_source="bill_vote",
+                    proposal_name=bill_ref,
+                ))
             continue  # vote found — skip cosponsor check for this bill
 
         # 2. Cosponsorship
         role = _member_on_bill(member_id, bill_id, cosponsorships)
         if role is not None:
-            prefix = "Sponsored" if role == "sponsor" else "Cosponsored"
-            evidence_str = f"{prefix} {bill_ref} ({title})"
-            if signal == "support":
-                support_signals.append((cosponsor_priority, evidence_str, conf_for_weight))
-            else:
-                oppose_signals.append((cosponsor_priority, evidence_str, conf_for_weight))
+            summary = f"{'Sponsored' if role == 'sponsor' else 'Cosponsored'} {bill_ref} ({title})"
+            evidence_items.append(make_evidence_item(
+                direction="support" if signal == "support" else "oppose",
+                summary=summary if signal == "support" else f"{summary} as opposing legislation",
+                evidence_type="cosponsorship",
+                evidence_source="sponsorship" if role == "sponsor" else "cosponsorship",
+                scope="issue" if signal == "support" else "proposal",
+                proposal_name=bill_ref,
+            ))
 
-    if not support_signals and not oppose_signals:
-        return "no_evidence", "", [], "low", []
+    if not evidence_items:
+        return {
+            "position": "no_evidence",
+            "stance_label": "insufficient evidence",
+            "issue_stance": "insufficient_evidence",
+            "proposal_stance": "insufficient_evidence",
+            "score": 0,
+            "evidence": "",
+            "sources": [],
+            "confidence": "low",
+            "confidence_score": 0.0,
+            "contradiction_notes": [],
+            "evidence_source": "no_evidence",
+            "source_url": None,
+            "source_date": None,
+            "evidence_items": [],
+            "rationale": "No legislative evidence found.",
+            "stance_details": {
+                "issue_stance": "insufficient_evidence",
+                "proposal_stance": "insufficient_evidence",
+                "confidence": "low",
+                "support_weight": 0.0,
+                "oppose_weight": 0.0,
+                "has_contradiction": False,
+                "summary": ["No legislative evidence found."],
+                "dominant_evidence_summary": None,
+            },
+        }
 
-    conflicts = []
-    if support_signals and oppose_signals:
-        conflicts.append("Conflicting support and oppose signals for this policy")
-
-    # Pick best signal per direction (lowest priority number wins)
-    best_support = min(support_signals, key=lambda x: x[0]) if support_signals else None
-    best_oppose = min(oppose_signals, key=lambda x: x[0]) if oppose_signals else None
-
-    if best_support and best_oppose:
-        # Lower priority number = stronger signal
-        if best_support[0] < best_oppose[0]:
-            position, best = "supports", best_support
-        elif best_oppose[0] < best_support[0]:
-            position, best = "opposes", best_oppose
-        else:
-            # Tie: support wins (benefit of the doubt)
-            position, best = "supports", best_support
-    elif best_support:
-        position, best = "supports", best_support
-    else:
-        position, best = "opposes", best_oppose
-
-    return position, best[1], [], best[2], conflicts
+    aggregated = aggregate_evidence(
+        evidence_items=evidence_items,
+        plus_score=1,
+        minus_score=-1,
+    )
+    aggregated["stance_label"] = aggregated["position"].replace("_", " ")
+    aggregated["confidence_score"] = aggregated["stance_details"]["support_weight"] - aggregated["stance_details"]["oppose_weight"]
+    aggregated["contradiction_notes"] = (
+        ["Conflicting evidence exists across proposals or sources."]
+        if aggregated["stance_details"]["has_contradiction"]
+        else []
+    )
+    aggregated["rationale"] = " ".join(aggregated["stance_details"]["summary"])
+    return aggregated
 
 
 # ---------------------------------------------------------------------------
@@ -252,28 +299,53 @@ def score_member(
         policy_name = policy_info.get("name", policy_data.get("policy", ""))
 
         bills = policy_data.get("bills", [])
-        position, evidence, sources, confidence, conflicts = determine_position(
+        stance = determine_position(
             member_id, bills, cosponsorships, voting_records
         )
+        stance = aggregate_evidence(
+            evidence_items=stance.get("raw_evidence_items", stance["evidence_items"]),
+            plus_score=plus_score,
+            minus_score=minus_score,
+        )
+        stance["stance_label"] = stance["position"].replace("_", " ")
+        stance["confidence_score"] = stance["stance_details"]["support_weight"] - stance["stance_details"]["oppose_weight"]
+        stance["contradiction_notes"] = (
+            ["Conflicting evidence exists across proposals or sources."]
+            if stance["stance_details"]["has_contradiction"]
+            else []
+        )
+        stance["rationale"] = " ".join(stance["stance_details"]["summary"])
 
-        if position == "supports":
-            score = plus_score
-        elif position == "opposes":
-            score = minus_score
-        else:
-            score = 0
-
-        if conflicts:
-            for c in conflicts:
+        if stance["contradiction_notes"]:
+            for c in stance["contradiction_notes"]:
                 total_stated_voted_conflicts.append(f"Policy {policy_id} ({policy_name}): {c}")
 
         policy_results.append({
             "policy_id": policy_id,
-            "score": score,
-            "position": position,
-            "evidence": evidence,
-            "sources": sources,
-            "confidence": confidence,
+            "score": stance["score"],
+            "position": stance["position"],
+            "issue_stance": stance["issue_stance"],
+            "proposal_stance": stance["proposal_stance"],
+            "stance_label": stance["stance_label"],
+            "evidence": stance["evidence"],
+            "sources": stance["sources"],
+            "confidence": stance["confidence"],
+            "confidence_score": stance["confidence_score"],
+            "evidence_source": stance["evidence_source"],
+            "source_url": stance["source_url"],
+            "source_date": stance["source_date"],
+            "evidence_items": stance["evidence_items"],
+            "stance_details": {
+                "issue_stance": stance["issue_stance"],
+                "proposal_stance": stance["proposal_stance"],
+                "confidence": stance["confidence"],
+                "support_weight": stance["stance_details"]["support_weight"],
+                "oppose_weight": stance["stance_details"]["oppose_weight"],
+                "has_contradiction": stance["stance_details"]["has_contradiction"],
+                "summary": stance["stance_details"]["summary"],
+                "dominant_evidence_summary": stance["stance_details"]["dominant_evidence_summary"],
+            },
+            "contradiction_notes": stance["contradiction_notes"],
         })
 
     # --- Step C: Aggregate score ---
@@ -294,7 +366,7 @@ def score_member(
     low_confidence_policies = [
         policies_db.get(r["policy_id"], {}).get("name", f"Policy {r['policy_id']}")
         for r in policy_results
-        if r["confidence"] == "low" and r["score"] != 0
+        if r["confidence"] == "low" and r["position"] not in ("no_evidence", "mixed")
     ]
 
     return {

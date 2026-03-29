@@ -5,30 +5,41 @@
       "carbon tax",
       "carbon pricing",
       "carbon dividend",
-      "carbon fee"
+      "carbon fee",
+      "price on carbon",
+      "carbon pollution tax"
+    ],
+    "authoritative_sources": [
+      {
+        "label": "Carbon Tax Center public officials",
+        "url": "https://www.carbontax.org/public-officials/",
+        "domain": "carbontax.org",
+        "cache_path": "data/cache/issue_sources/carbontax_public_officials.txt",
+        "direction": "support"
+      }
     ],
     "bills": [
       {
-        "bill_id": "hr2307-118",
-        "title": "Energy Innovation and Carbon Dividend Act of 2023",
-        "congress": 118,
+        "bill_id": "hr2307-117",
+        "title": "Energy Innovation and Carbon Dividend Act of 2021",
+        "congress": 117,
         "type": "hr",
         "number": "2307",
         "signal": "support",
         "weight": "primary"
       },
       {
-        "bill_id": "s3491-118",
+        "bill_id": "s3422-118",
         "title": "Clean Competition Act",
         "congress": 118,
         "type": "s",
-        "number": "3491",
+        "number": "3422",
         "signal": "support",
         "weight": "secondary"
       },
       {
         "bill_id": "hr5744-118",
-        "title": "Carbon Pollution Tax Act",
+        "title": "Energy Innovation and Carbon Dividend Act of 2023",
         "congress": 118,
         "type": "hr",
         "number": "5744",

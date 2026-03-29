@@ -10,18 +10,52 @@ export interface Policy {
 }
 
 export interface PolicyScore {
+  evidence_items: EvidenceItem[];
+  stance_details: StanceDetails;
   policy_id: number;
   policy_name: string;
   score: number;
   max_score: number;
   min_score: number;
-  position: "supports" | "opposes" | "no_evidence";
+  position: "supports" | "opposes" | "mixed" | "proposal_specific" | "insufficient_evidence" | "no_evidence";
+  issue_stance: "supports" | "opposes" | "mixed" | "proposal_specific" | "insufficient_evidence";
+  proposal_stance: "supports" | "opposes" | "mixed" | "proposal_specific" | "insufficient_evidence";
   evidence: string | null;
   sources: string[];
   confidence: "high" | "medium" | "low";
-  evidence_source: "bill_vote" | "cosponsorship" | "web_search" | "floor_statement" | "no_evidence";
+  stance_label: string;
+  confidence_score: number;
+  rationale: string | null;
+  contradiction_notes: string[];
+  evidence_source: "bill_vote" | "sponsorship" | "cosponsorship" | "web_search" | "floor_statement" | "official_statement" | "issue_organization" | "news_report" | "no_evidence";
   source_url: string | null;
   source_date: string | null;
+}
+
+export interface EvidenceItem {
+  direction: "support" | "oppose";
+  summary: string;
+  evidence_type: string;
+  evidence_source: string;
+  source_quality: "official_record" | "direct_statement" | "issue_specific_source" | "high_quality_reporting" | "tertiary" | "none";
+  source_url: string | null;
+  source_date: string | null;
+  sources: string[];
+  scope: "issue" | "proposal";
+  weight: number;
+  confidence: "high" | "medium" | "low";
+}
+
+export interface StanceDetails {
+  issue_stance: PolicyScore["issue_stance"];
+  proposal_stance: PolicyScore["proposal_stance"];
+  confidence: PolicyScore["confidence"];
+  support_weight: number;
+  oppose_weight: number;
+  has_contradiction: boolean;
+  summary: string[];
+  dominant_evidence_summary: string | null;
+  reason?: string;
 }
 
 export interface DisqualifierCheck {
@@ -52,8 +86,10 @@ export interface Member {
   chamber: "house" | "senate";
   party: string;
   photo_url: string | null;
+  photo_url_candidates: string[];
   in_office: boolean;
   score: MemberScore | null;
+  disqualifier_checks?: DisqualifierCheck[];
 }
 
 export interface MemberDetail extends Member {

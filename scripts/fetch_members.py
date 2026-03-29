@@ -19,7 +19,8 @@ from backend.models.database import engine, init_db, Member
 
 # theunitedstates.io is gone (410); use the GitHub repo directly
 LEGISLATORS_URL = "https://raw.githubusercontent.com/unitedstates/congress-legislators/main/legislators-current.yaml"
-PHOTO_URL = "https://www.congress.gov/img/member/{bioguide}_200.jpg"
+HOUSE_PHOTO_URL = "https://clerk.house.gov/images/members/{bioguide}.jpg"
+SENATE_PHOTO_URL = "https://www.congress.gov/img/member/{bioguide}_200.jpg"
 
 # Independents who caucus with Democrats (bioguide IDs)
 DEM_CAUCUS_INDEPENDENTS = {
@@ -72,6 +73,8 @@ def build_member(leg: dict) -> Member:
         except (ValueError, TypeError):
             pass
 
+    photo_url = HOUSE_PHOTO_URL.format(bioguide=bioguide) if chamber == "house" else SENATE_PHOTO_URL.format(bioguide=bioguide)
+
     return Member(
         id=bioguide,
         first_name=name.get("first", ""),
@@ -80,7 +83,7 @@ def build_member(leg: dict) -> Member:
         district=district_str,
         chamber=chamber,
         party=latest.get("party", "Democrat"),
-        photo_url=PHOTO_URL.format(bioguide=bioguide),
+        photo_url=photo_url,
         website=latest.get("url"),
         in_office=True,
         congress_start_year=start_year,

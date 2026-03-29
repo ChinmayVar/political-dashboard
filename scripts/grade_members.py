@@ -33,6 +33,7 @@ from backend.grader.engine import (
     load_bill_mapping,
     load_disqualifier_mapping,
     load_cosponsorships,
+    missing_cosponsorship_bill_ids,
     score_member,
 )
 from backend.grader.utils import GRADE_ORDER
@@ -81,6 +82,13 @@ def main():
     bill_mapping = load_bill_mapping(BILL_MAPPING_PATH)
     disq_mapping = load_disqualifier_mapping(DISQ_MAPPING_PATH)
     cosponsorships = load_cosponsorships(COSPONSORSHIPS_PATH)
+    missing_bill_ids = missing_cosponsorship_bill_ids(bill_mapping, cosponsorships)
+    if missing_bill_ids:
+        print("ERROR: data/cosponsorships.json is missing mapped bills:")
+        for bill_id in missing_bill_ids:
+            print(f"  - {bill_id}")
+        print("Run: python3 scripts/fetch_cosponsorships.py")
+        sys.exit(1)
 
     print(f"  Bill mapping:         {len(bill_mapping)} economic policies")
     print(f"  Disqualifier mapping: {len(disq_mapping)} disqualifiers")
@@ -155,9 +163,20 @@ def main():
                     policy_id=ps["policy_id"],
                     score=ps["score"],
                     position=ps["position"],
+                    issue_stance=ps.get("issue_stance", "insufficient evidence"),
+                    proposal_stance=ps.get("proposal_stance", "insufficient evidence"),
                     evidence=ps["evidence"] or None,
                     sources=ps["sources"],
                     confidence=ps["confidence"],
+                    evidence_source=ps.get("evidence_source", "no_evidence"),
+                    source_url=ps.get("source_url") or None,
+                    source_date=ps.get("source_date") or None,
+                    stance_label=ps.get("stance_label", "insufficient evidence"),
+                    confidence_score=ps.get("confidence_score", 0.0),
+                    rationale=ps.get("rationale"),
+                    evidence_items=ps.get("evidence_items", []),
+                    stance_details=ps.get("stance_details", {}),
+                    contradiction_notes=ps.get("contradiction_notes", []),
                 ))
 
             # DisqualifierCheck rows (one per disqualifier)

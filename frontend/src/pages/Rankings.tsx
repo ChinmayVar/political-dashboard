@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getMembers } from "../api/client";
 import type { MembersParams } from "../api/client";
+import { DisqualificationIndicator } from "../components/DisqualificationIndicator";
 import { GradeBadge } from "../components/GradeBadge";
 import { LoadingSpinner } from "../components/LoadingSpinner";
 import { MemberProfileModal } from "../components/MemberProfileModal";
@@ -141,7 +142,7 @@ export function Rankings() {
                   <HeaderCell label="Chamber" sortKey="chamber" activeKey={sortKey} direction={sortDirection} onClick={handleSort} align="left" />
                   <HeaderCell label="Economic Score" sortKey="score" activeKey={sortKey} direction={sortDirection} onClick={handleSort} align="right" />
                   <HeaderCell label="Grade" sortKey="grade" activeKey={sortKey} direction={sortDirection} onClick={handleSort} align="center" />
-                  <HeaderCell label="Disqualified" sortKey="disqualified" activeKey={sortKey} direction={sortDirection} onClick={handleSort} align="center" />
+                  <HeaderCell label="Disqualification" sortKey="disqualified" activeKey={sortKey} direction={sortDirection} onClick={handleSort} align="center" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-700/50">
@@ -155,7 +156,7 @@ export function Rankings() {
                   members.map((m: Member) => (
                     <tr
                       key={m.id}
-                      className={`bg-gray-900 transition-colors cursor-pointer hover:bg-gray-800/50 ${m.score?.disqualified ? "text-gray-500" : ""}`}
+                      className={`bg-gray-900 transition-colors cursor-pointer hover:bg-gray-800/50 ${m.score?.disqualified ? "bg-amber-500/[0.03]" : ""}`}
                       onClick={() => setSelectedMemberId(m.id)}
                     >
                       <td className="px-4 py-3">
@@ -180,7 +181,10 @@ export function Rankings() {
                         )}
                       </td>
                       <td className="px-4 py-3 text-center">
-                        {m.score?.disqualified ? <span title="Disqualified">❌</span> : <span className="text-gray-600">No</span>}
+                        <DisqualificationIndicator
+                          score={m.score}
+                          compact
+                        />
                       </td>
                     </tr>
                   ))

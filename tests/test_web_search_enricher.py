@@ -15,15 +15,16 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from backend.grader.web_search_enricher import (
-    _enforce_sufficiency,
-    _parse_grader_response,
-    _no_evidence_stub,
-    _infer_evidence_source,
     _build_search_query,
+    _enforce_sufficiency,
+    _extract_member_section_from_issue_page,
+    _infer_evidence_source,
+    _no_evidence_stub,
+    _parse_grader_response,
     enrich_member,
-    POLICY_PLUS_SCORES,
-    POLICY_MINUS_SCORES,
     POLICY_NAMES,
+    POLICY_MINUS_SCORES,
+    POLICY_PLUS_SCORES,
 )
 
 TODAY = date(2026, 3, 29)
@@ -199,6 +200,21 @@ def test_infer_no_evidence():
     assert _infer_evidence_source("no_evidence", None) == "no_evidence"
 
 
+def test_extract_member_section_from_issue_page_matches_bernie_variant_name():
+    html = """
+    <h3>U.S. Senate</h3>
+    <p>Senator Bernie Sanders (I-VT)</p>
+    <p>Senator Sanders introduced a bill that would impose a carbon pollution tax and rebate revenues.</p>
+    <p>Senator Sheldon Whitehouse (D-RI)</p>
+    """
+
+    paragraphs = _extract_member_section_from_issue_page(html, "Bernard Sanders", "VT")
+
+    assert paragraphs[0] == "Senator Bernie Sanders (I-VT)"
+    assert paragraphs[1] == "Senator Sanders introduced a bill that would impose a carbon pollution tax and rebate revenues."
+    assert all("Whitehouse" not in paragraph for paragraph in paragraphs)
+
+
 # ---------------------------------------------------------------------------
 # Test: enrich_member dry run
 # ---------------------------------------------------------------------------
@@ -300,6 +316,46 @@ def test_enrich_member_output_schema():
     _json.dumps(ps)
 
 
+def test_enrich_member_uses_canonical_issue_source_for_bernie_carbon_pricing(monkeypatch):
+    html = """
+    <p><strong>Senator Bernie Sanders (I-VT)</strong></p>
+    <p>Senator Sanders introduced his Climate Protection and Justice Act and championed a carbon pollution tax.</p>
+    """
+
+    monkeypatch.setattr(
+        "backend.grader.web_search_enricher._fetch_issue_source_html",
+        lambda url: html,
+    )
+
+    updated, summary = enrich_member(
+        member_id="S000033",
+        member_name="Bernard Sanders",
+        state="VT",
+        member_website="https://www.sanders.senate.gov",
+        policy_scores=[{
+            "policy_id": 1,
+            "score": 0,
+            "position": "no_evidence",
+            "evidence": "",
+            "sources": [],
+            "confidence": "low",
+            "evidence_items": [],
+        }],
+        dry_run=False,
+        client=object(),
+        today=TODAY,
+    )
+
+    carbon = updated[0]
+    assert summary["policies_searched"] == 1
+    assert summary["total_input"] == 0
+    assert carbon["position"] == "supports"
+    assert carbon["issue_stance"] == "supports"
+    assert carbon["evidence_source"] == "issue_organization"
+    assert carbon["score"] == POLICY_PLUS_SCORES[1]
+    assert carbon["source_url"] == "https://www.carbontax.org/public-officials/"
+
+
 # ---------------------------------------------------------------------------
 # Test: search query format
 # ---------------------------------------------------------------------------
@@ -313,6 +369,44 @@ def test_search_query_includes_member_name():
 def test_search_query_includes_policy_terms():
     q = _build_search_query("John Smith", "TX", 1)
     assert "carbon" in q.lower()
+    assert "site:carbontax.org" in q
+
+
+def test_issue_page_parser_handles_heading_without_strong(monkeypatch):
+    html = """
+    <h3>U.S. Senate</h3>
+    <p>Senator Bernie Sanders (I-VT)</p>
+    <p>Senator Sanders introduced his Climate Protection and Justice Act and put a carbon pollution tax on the map.</p>
+    <p>He criticized other candidates for not making a carbon tax central to their climate plans.</p>
+    <p>Senator Sheldon Whitehouse (D-RI)</p>
+    """
+
+    monkeypatch.setattr(
+        "backend.grader.web_search_enricher._fetch_issue_source_html",
+        lambda url: html,
+    )
+
+    updated, _ = enrich_member(
+        member_id="S000033",
+        member_name="Bernard Sanders",
+        state="VT",
+        member_website="https://www.sanders.senate.gov",
+        policy_scores=[{
+            "policy_id": 1,
+            "score": 0,
+            "position": "no_evidence",
+            "evidence": "",
+            "sources": [],
+            "confidence": "low",
+            "evidence_items": [],
+        }],
+        dry_run=False,
+        client=object(),
+        today=TODAY,
+    )
+
+    assert updated[0]["position"] == "supports"
+    assert "carbon pollution tax" in updated[0]["evidence"].lower()
 
 
 # ---------------------------------------------------------------------------
@@ -339,9 +433,11 @@ if __name__ == "__main__":
         test_infer_bill_vote,
         test_infer_cosponsorship,
         test_infer_no_evidence,
+        test_extract_member_section_from_issue_page_matches_bernie_variant_name,
         test_enrich_member_dry_run_returns_unchanged_scores,
         test_enrich_member_skips_nonzero_scores,
         test_enrich_member_output_schema,
+        test_enrich_member_uses_canonical_issue_source_for_bernie_carbon_pricing,
         test_search_query_includes_member_name,
         test_search_query_includes_policy_terms,
     ]

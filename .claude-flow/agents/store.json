@@ -1,0 +1,61 @@
+{
+  "agents": {
+    "agent-1774803552323-rv0goo": {
+      "agentId": "agent-1774803552323-rv0goo",
+      "agentType": "researcher",
+      "status": "idle",
+      "health": 1,
+      "taskCount": 0,
+      "config": {
+        "model": "sonnet"
+      },
+      "createdAt": "2026-03-29T16:59:12.323Z",
+      "domain": "codebase",
+      "model": "sonnet",
+      "modelRoutedBy": "explicit"
+    },
+    "agent-1774803552326-fuegrj": {
+      "agentId": "agent-1774803552326-fuegrj",
+      "agentType": "reviewer",
+      "status": "idle",
+      "health": 1,
+      "taskCount": 0,
+      "config": {
+        "model": "sonnet"
+      },
+      "createdAt": "2026-03-29T16:59:12.326Z",
+      "domain": "codebase",
+      "model": "sonnet",
+      "modelRoutedBy": "explicit"
+    },
+    "agent-1774804969784-8wdtkv": {
+      "agentId": "agent-1774804969784-8wdtkv",
+      "agentType": "researcher",
+      "status": "idle",
+      "health": 1,
+      "taskCount": 0,
+      "config": {
+        "model": "sonnet"
+      },
+      "createdAt": "2026-03-29T17:22:49.786Z",
+      "domain": "backend",
+      "model": "sonnet",
+      "modelRoutedBy": "explicit"
+    },
+    "agent-1774804974263-mxhppy": {
+      "agentId": "agent-1774804974263-mxhppy",
+      "agentType": "reviewer",
+      "status": "idle",
+      "health": 1,
+      "taskCount": 0,
+      "config": {
+        "model": "haiku"
+      },
+      "createdAt": "2026-03-29T17:22:54.263Z",
+      "domain": "frontend",
+      "model": "haiku",
+      "modelRoutedBy": "explicit"
+    }
+  },
+  "version": "3.0.0"
+}
