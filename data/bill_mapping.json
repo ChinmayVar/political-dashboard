@@ -1,0 +1,763 @@
+{
+  "1": {
+    "policy": "Carbon tax / carbon pricing",
+    "search_terms": [
+      "carbon tax",
+      "carbon pricing",
+      "carbon dividend",
+      "carbon fee"
+    ],
+    "bills": [
+      {
+        "bill_id": "hr2307-118",
+        "title": "Energy Innovation and Carbon Dividend Act of 2023",
+        "congress": 118,
+        "type": "hr",
+        "number": "2307",
+        "signal": "support",
+        "weight": "primary"
+      },
+      {
+        "bill_id": "s3491-118",
+        "title": "Clean Competition Act",
+        "congress": 118,
+        "type": "s",
+        "number": "3491",
+        "signal": "support",
+        "weight": "secondary"
+      },
+      {
+        "bill_id": "hr5744-118",
+        "title": "Carbon Pollution Tax Act",
+        "congress": 118,
+        "type": "hr",
+        "number": "5744",
+        "signal": "support",
+        "weight": "secondary"
+      }
+    ]
+  },
+  "2": {
+    "policy": "Oppose rent control",
+    "search_terms": [
+      "rent control",
+      "rent stabilization",
+      "rent cap",
+      "rent ceiling"
+    ],
+    "bills": [
+      {
+        "bill_id": "hr7202-118",
+        "title": "Rent and Mortgage Cancellation Act",
+        "congress": 118,
+        "type": "hr",
+        "number": "7202",
+        "signal": "oppose",
+        "weight": "primary"
+      },
+      {
+        "bill_id": "hr6374-118",
+        "title": "Tenant Protection Act of 2023",
+        "congress": 118,
+        "type": "hr",
+        "number": "6374",
+        "signal": "oppose",
+        "weight": "primary"
+      },
+      {
+        "bill_id": "s2819-118",
+        "title": "National Rent Stabilization Act",
+        "congress": 118,
+        "type": "s",
+        "number": "2819",
+        "signal": "oppose",
+        "weight": "primary"
+      }
+    ]
+  },
+  "3": {
+    "policy": "Free trade / oppose protectionism",
+    "search_terms": [
+      "tariff",
+      "trade agreement",
+      "Jones Act reform",
+      "trade promotion authority"
+    ],
+    "bills": [
+      {
+        "bill_id": "hr5138-118",
+        "title": "Open America's Waters Act",
+        "congress": 118,
+        "type": "hr",
+        "number": "5138",
+        "signal": "support",
+        "weight": "secondary"
+      },
+      {
+        "bill_id": "hr3005-118",
+        "title": "Offshore Wind Jones Act Waiver Act",
+        "congress": 118,
+        "type": "hr",
+        "number": "3005",
+        "signal": "support",
+        "weight": "secondary"
+      },
+      {
+        "bill_id": "hr6597-118",
+        "title": "American Competitiveness and Trade Act",
+        "congress": 118,
+        "type": "hr",
+        "number": "6597",
+        "signal": "support",
+        "weight": "secondary"
+      }
+    ]
+  },
+  "4": {
+    "policy": "YIMBY / zoning reform",
+    "search_terms": [
+      "zoning reform",
+      "housing supply",
+      "YIMBY",
+      "exclusionary zoning",
+      "upzoning"
+    ],
+    "bills": [
+      {
+        "bill_id": "s1918-118",
+        "title": "Yes In My Backyard Act",
+        "congress": 118,
+        "type": "s",
+        "number": "1918",
+        "signal": "support",
+        "weight": "primary"
+      },
+      {
+        "bill_id": "hr3507-118",
+        "title": "Yes In My Backyard Act",
+        "congress": 118,
+        "type": "hr",
+        "number": "3507",
+        "signal": "support",
+        "weight": "primary"
+      },
+      {
+        "bill_id": "hr6662-118",
+        "title": "Housing Supply and Affordability Act",
+        "congress": 118,
+        "type": "hr",
+        "number": "6662",
+        "signal": "support",
+        "weight": "primary"
+      },
+      {
+        "bill_id": "s5340-118",
+        "title": "Affordable Housing and Zoning Act",
+        "congress": 118,
+        "type": "s",
+        "number": "5340",
+        "signal": "support",
+        "weight": "secondary"
+      }
+    ]
+  },
+  "5": {
+    "policy": "Congestion pricing",
+    "search_terms": [
+      "congestion pricing",
+      "road pricing",
+      "vehicle miles traveled tax",
+      "VMT tax"
+    ],
+    "bills": [
+      {
+        "bill_id": "hr3941-118",
+        "title": "Road Usage Charge Pilot Program Act",
+        "congress": 118,
+        "type": "hr",
+        "number": "3941",
+        "signal": "support",
+        "weight": "primary"
+      },
+      {
+        "bill_id": "s2382-118",
+        "title": "Surface Transportation User Fee Study Act",
+        "congress": 118,
+        "type": "s",
+        "number": "2382",
+        "signal": "support",
+        "weight": "secondary"
+      }
+    ]
+  },
+  "6": {
+    "policy": "Oppose mortgage interest deduction",
+    "search_terms": [
+      "mortgage interest deduction",
+      "MID reform",
+      "housing tax reform"
+    ],
+    "bills": [
+      {
+        "bill_id": "hr4095-118",
+        "title": "Renters Credit Act of 2023",
+        "congress": 118,
+        "type": "hr",
+        "number": "4095",
+        "signal": "support",
+        "weight": "secondary"
+      },
+      {
+        "bill_id": "hr6566-118",
+        "title": "Ending the Mortgage Interest Deduction for the Wealthy Act",
+        "congress": 118,
+        "type": "hr",
+        "number": "6566",
+        "signal": "support",
+        "weight": "primary"
+      }
+    ]
+  },
+  "7": {
+    "policy": "Permitting reform (NEPA/energy/infrastructure)",
+    "search_terms": [
+      "NEPA reform",
+      "permitting reform",
+      "environmental review",
+      "energy permitting"
+    ],
+    "bills": [
+      {
+        "bill_id": "s3591-118",
+        "title": "Energy Permitting Reform Act of 2024",
+        "congress": 118,
+        "type": "s",
+        "number": "3591",
+        "signal": "support",
+        "weight": "primary"
+      },
+      {
+        "bill_id": "hr1460-118",
+        "title": "Building American Energy Security Act",
+        "congress": 118,
+        "type": "hr",
+        "number": "1460",
+        "signal": "support",
+        "weight": "secondary"
+      },
+      {
+        "bill_id": "s2346-118",
+        "title": "Streamlining Environmental Approvals Act",
+        "congress": 118,
+        "type": "s",
+        "number": "2346",
+        "signal": "support",
+        "weight": "secondary"
+      }
+    ]
+  },
+  "8": {
+    "policy": "Immigration expansion (economic pathways)",
+    "search_terms": [
+      "H-1B",
+      "skilled worker visa",
+      "immigration reform",
+      "legal immigration"
+    ],
+    "bills": [
+      {
+        "bill_id": "hr3648-118",
+        "title": "Equal Access to Green Cards for Legal Employment (EAGLE) Act",
+        "congress": 118,
+        "type": "hr",
+        "number": "3648",
+        "signal": "support",
+        "weight": "primary"
+      },
+      {
+        "bill_id": "s2626-118",
+        "title": "H-1B and L-1 Visa Reform Act of 2023",
+        "congress": 118,
+        "type": "s",
+        "number": "2626",
+        "signal": "support",
+        "weight": "primary"
+      },
+      {
+        "bill_id": "hr6542-118",
+        "title": "America's Children Act",
+        "congress": 118,
+        "type": "hr",
+        "number": "6542",
+        "signal": "support",
+        "weight": "secondary"
+      },
+      {
+        "bill_id": "s348-118",
+        "title": "Citizenship for Essential Workers Act",
+        "congress": 118,
+        "type": "s",
+        "number": "348",
+        "signal": "support",
+        "weight": "secondary"
+      }
+    ]
+  },
+  "9": {
+    "policy": "Oppose occupational licensing overreach",
+    "search_terms": [
+      "occupational licensing",
+      "license reform",
+      "licensing barriers"
+    ],
+    "bills": [
+      {
+        "bill_id": "hr2817-118",
+        "title": "ALLOW Act",
+        "congress": 118,
+        "type": "hr",
+        "number": "2817",
+        "signal": "support",
+        "weight": "primary"
+      },
+      {
+        "bill_id": "s1476-118",
+        "title": "Occupational Licensing Reform and Access Act",
+        "congress": 118,
+        "type": "s",
+        "number": "1476",
+        "signal": "support",
+        "weight": "primary"
+      },
+      {
+        "bill_id": "hr4839-118",
+        "title": "Freedom to Work Act",
+        "congress": 118,
+        "type": "hr",
+        "number": "4839",
+        "signal": "support",
+        "weight": "secondary"
+      }
+    ]
+  },
+  "10": {
+    "policy": "Oppose farm subsidies / corporate welfare",
+    "search_terms": [
+      "farm subsidy",
+      "agricultural subsidy",
+      "farm bill reform",
+      "crop insurance reform"
+    ],
+    "bills": [
+      {
+        "bill_id": "hr4947-118",
+        "title": "Harvest Price Option Transparency Act",
+        "congress": 118,
+        "type": "hr",
+        "number": "4947",
+        "signal": "support",
+        "weight": "secondary"
+      },
+      {
+        "bill_id": "s2751-118",
+        "title": "Crop Insurance Reform Act of 2023",
+        "congress": 118,
+        "type": "s",
+        "number": "2751",
+        "signal": "support",
+        "weight": "primary"
+      },
+      {
+        "bill_id": "hr5846-118",
+        "title": "Ending Agricultural Welfare for the Wealthy Act",
+        "congress": 118,
+        "type": "hr",
+        "number": "5846",
+        "signal": "support",
+        "weight": "primary"
+      }
+    ]
+  },
+  "11": {
+    "policy": "Pigouvian taxes (pollution levies, sugar tax)",
+    "search_terms": [
+      "sugar tax",
+      "soda tax",
+      "pollution tax",
+      "externality tax",
+      "beverage tax"
+    ],
+    "bills": [
+      {
+        "bill_id": "hr1487-118",
+        "title": "Sugar-Sweetened Beverages Tax (SWEET) Act",
+        "congress": 118,
+        "type": "hr",
+        "number": "1487",
+        "signal": "support",
+        "weight": "primary"
+      },
+      {
+        "bill_id": "hr3682-118",
+        "title": "Polluter Pays Act",
+        "congress": 118,
+        "type": "hr",
+        "number": "3682",
+        "signal": "support",
+        "weight": "primary"
+      },
+      {
+        "bill_id": "s2178-118",
+        "title": "Climate Superfund Act of 2023",
+        "congress": 118,
+        "type": "s",
+        "number": "2178",
+        "signal": "support",
+        "weight": "secondary"
+      }
+    ]
+  },
+  "12": {
+    "policy": "EITC / wage subsidy over mandates",
+    "search_terms": [
+      "earned income tax credit",
+      "EITC expansion",
+      "wage subsidy",
+      "working families tax"
+    ],
+    "bills": [
+      {
+        "bill_id": "s1297-118",
+        "title": "Working Families Tax Relief Act of 2023",
+        "congress": 118,
+        "type": "s",
+        "number": "1297",
+        "signal": "support",
+        "weight": "primary"
+      },
+      {
+        "bill_id": "hr3936-118",
+        "title": "Tax Cuts for Working Families Act",
+        "congress": 118,
+        "type": "hr",
+        "number": "3936",
+        "signal": "support",
+        "weight": "primary"
+      },
+      {
+        "bill_id": "s3008-118",
+        "title": "Earned Income Tax Credit Modernization Act",
+        "congress": 118,
+        "type": "s",
+        "number": "3008",
+        "signal": "support",
+        "weight": "secondary"
+      }
+    ]
+  },
+  "13": {
+    "policy": "Land value tax (Georgism)",
+    "search_terms": [
+      "land value tax",
+      "property tax reform",
+      "land tax",
+      "Georgism"
+    ],
+    "bills": [
+      {
+        "bill_id": "hr4507-118",
+        "title": "Community Land Trust Tax Relief Act",
+        "congress": 118,
+        "type": "hr",
+        "number": "4507",
+        "signal": "support",
+        "weight": "secondary"
+      },
+      {
+        "bill_id": "s2936-118",
+        "title": "Affordable Homes Act",
+        "congress": 118,
+        "type": "s",
+        "number": "2936",
+        "signal": "support",
+        "weight": "secondary"
+      }
+    ]
+  },
+  "14": {
+    "policy": "Drug decriminalization / legalization",
+    "search_terms": [
+      "cannabis legalization",
+      "marijuana",
+      "drug decriminalization",
+      "drug policy reform"
+    ],
+    "bills": [
+      {
+        "bill_id": "hr3617-118",
+        "title": "Marijuana Opportunity Reinvestment and Expungement (MORE) Act",
+        "congress": 118,
+        "type": "hr",
+        "number": "3617",
+        "signal": "support",
+        "weight": "primary"
+      },
+      {
+        "bill_id": "s3040-118",
+        "title": "Cannabis Administration and Opportunity Act",
+        "congress": 118,
+        "type": "s",
+        "number": "3040",
+        "signal": "support",
+        "weight": "primary"
+      },
+      {
+        "bill_id": "hr3454-118",
+        "title": "Marijuana 1-to-3 Act of 2023",
+        "congress": 118,
+        "type": "hr",
+        "number": "3454",
+        "signal": "support",
+        "weight": "secondary"
+      },
+      {
+        "bill_id": "s2860-118",
+        "title": "HALT Fentanyl Act",
+        "congress": 118,
+        "type": "s",
+        "number": "2860",
+        "signal": "oppose",
+        "weight": "secondary"
+      }
+    ]
+  },
+  "15": {
+    "policy": "UBI / negative income tax / cash transfers",
+    "search_terms": [
+      "universal basic income",
+      "guaranteed income",
+      "cash transfer",
+      "direct payment"
+    ],
+    "bills": [
+      {
+        "bill_id": "hr5491-118",
+        "title": "American Family Act of 2023",
+        "congress": 118,
+        "type": "hr",
+        "number": "5491",
+        "signal": "support",
+        "weight": "primary"
+      },
+      {
+        "bill_id": "hr1249-118",
+        "title": "BOOST Act (Guaranteed Income Pilot)",
+        "congress": 118,
+        "type": "hr",
+        "number": "1249",
+        "signal": "support",
+        "weight": "primary"
+      },
+      {
+        "bill_id": "s2198-118",
+        "title": "Guaranteed Income Pilot Program Act",
+        "congress": 118,
+        "type": "s",
+        "number": "2198",
+        "signal": "support",
+        "weight": "secondary"
+      }
+    ]
+  },
+  "16": {
+    "policy": "Criminal justice reform",
+    "search_terms": [
+      "sentencing reform",
+      "mandatory minimum",
+      "police reform",
+      "incarceration"
+    ],
+    "bills": [
+      {
+        "bill_id": "s79-118",
+        "title": "Eliminating a Quantifiably Unjust Application of the Law (EQUAL) Act",
+        "congress": 118,
+        "type": "s",
+        "number": "79",
+        "signal": "support",
+        "weight": "primary"
+      },
+      {
+        "bill_id": "hr2440-118",
+        "title": "George Floyd Justice in Policing Act of 2023",
+        "congress": 118,
+        "type": "hr",
+        "number": "2440",
+        "signal": "support",
+        "weight": "primary"
+      },
+      {
+        "bill_id": "hr1972-118",
+        "title": "First Step Implementation Act of 2023",
+        "congress": 118,
+        "type": "hr",
+        "number": "1972",
+        "signal": "support",
+        "weight": "primary"
+      },
+      {
+        "bill_id": "s1013-118",
+        "title": "Reverse Mass Incarceration Act",
+        "congress": 118,
+        "type": "s",
+        "number": "1013",
+        "signal": "support",
+        "weight": "secondary"
+      }
+    ]
+  },
+  "17": {
+    "policy": "Public R&D investment",
+    "search_terms": [
+      "NSF funding",
+      "NIH funding",
+      "ARPA research",
+      "research funding",
+      "basic research"
+    ],
+    "bills": [
+      {
+        "bill_id": "s2770-118",
+        "title": "National Science Foundation Reauthorization Act of 2023",
+        "congress": 118,
+        "type": "s",
+        "number": "2770",
+        "signal": "support",
+        "weight": "primary"
+      },
+      {
+        "bill_id": "hr4346-118",
+        "title": "CHIPS and Science Act \u2014 Science Reauthorization",
+        "congress": 118,
+        "type": "hr",
+        "number": "4346",
+        "signal": "support",
+        "weight": "primary"
+      },
+      {
+        "bill_id": "hr2671-118",
+        "title": "NIH Funding Accountability Act",
+        "congress": 118,
+        "type": "hr",
+        "number": "2671",
+        "signal": "support",
+        "weight": "secondary"
+      }
+    ]
+  },
+  "18": {
+    "policy": "Means-testing for entitlements",
+    "search_terms": [
+      "means testing",
+      "income-based eligibility",
+      "entitlement reform",
+      "targeted assistance"
+    ],
+    "bills": [
+      {
+        "bill_id": "hr1704-118",
+        "title": "Means-Testing for Large Corporations Act",
+        "congress": 118,
+        "type": "hr",
+        "number": "1704",
+        "signal": "support",
+        "weight": "secondary"
+      },
+      {
+        "bill_id": "s3182-118",
+        "title": "Targeted Assistance Reform Act",
+        "congress": 118,
+        "type": "s",
+        "number": "3182",
+        "signal": "support",
+        "weight": "secondary"
+      }
+    ]
+  },
+  "19": {
+    "policy": "Sector-specific deregulation",
+    "search_terms": [
+      "deregulation",
+      "regulatory reform",
+      "telecom deregulation",
+      "energy deregulation"
+    ],
+    "bills": [
+      {
+        "bill_id": "s3591-118",
+        "title": "Energy Permitting Reform Act of 2024",
+        "congress": 118,
+        "type": "s",
+        "number": "3591",
+        "signal": "support",
+        "weight": "primary"
+      },
+      {
+        "bill_id": "hr5120-118",
+        "title": "Broadband Reform and Investment Act",
+        "congress": 118,
+        "type": "hr",
+        "number": "5120",
+        "signal": "support",
+        "weight": "secondary"
+      },
+      {
+        "bill_id": "s1399-118",
+        "title": "Telecommunications Modernization Act",
+        "congress": 118,
+        "type": "s",
+        "number": "1399",
+        "signal": "support",
+        "weight": "secondary"
+      }
+    ]
+  },
+  "20": {
+    "policy": "Charter school openness",
+    "search_terms": [
+      "charter school",
+      "public charter",
+      "school choice",
+      "charter expansion"
+    ],
+    "bills": [
+      {
+        "bill_id": "hr2817-119",
+        "title": "Public Charter Schools Program Reauthorization Act",
+        "congress": 119,
+        "type": "hr",
+        "number": "2817",
+        "signal": "support",
+        "weight": "primary"
+      },
+      {
+        "bill_id": "s1201-118",
+        "title": "Charter School Quality Act",
+        "congress": 118,
+        "type": "s",
+        "number": "1201",
+        "signal": "support",
+        "weight": "secondary"
+      },
+      {
+        "bill_id": "hr4975-118",
+        "title": "Expanding Access to Quality Education Act",
+        "congress": 118,
+        "type": "hr",
+        "number": "4975",
+        "signal": "support",
+        "weight": "secondary"
+      }
+    ]
+  }
+}

@@ -30,9 +30,24 @@ build/
 *.egg-info/
 
 # Data cache (large files)
-data/*.json
+data/cache/
+data/cosponsorships.json
 data/*.csv
 !data/.gitkeep
+# bill_mapping.json is checked in
+!data/bill_mapping.json
 
 # Logs
 *.log
+
+# Codex local configuration
+.codex/
+
+# Claude Flow runtime data
+.claude-flow/data/
+.claude-flow/logs/
+
+# Environment variables
+.env
+.env.local
+.env.*.local

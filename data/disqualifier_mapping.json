@@ -1,0 +1,154 @@
+{
+  "1": {
+    "disqualifier": "Party affiliation",
+    "check": "mechanical",
+    "note": "Already filtered to Democrats \u2014 auto-pass"
+  },
+  "2": {
+    "disqualifier": "Trans rights",
+    "bills": [
+      {
+        "bill_id": "hr15-118",
+        "title": "Equality Act",
+        "congress": 118,
+        "type": "hr",
+        "number": "15",
+        "signal": "support",
+        "weight": "primary"
+      },
+      {
+        "bill_id": "s5-118",
+        "title": "Equality Act",
+        "congress": 118,
+        "type": "s",
+        "number": "5",
+        "signal": "support",
+        "weight": "primary"
+      }
+    ],
+    "pass_logic": "Passes if cosponsored ANY support bill. Fails if cosponsored ANY oppose bill. No evidence = FAILS."
+  },
+  "3": {
+    "disqualifier": "Same-sex marriage",
+    "bills": [
+      {
+        "bill_id": "hr8404-117",
+        "title": "Respect for Marriage Act",
+        "congress": 117,
+        "type": "hr",
+        "number": "8404",
+        "signal": "support",
+        "weight": "primary"
+      },
+      {
+        "bill_id": "s4556-117",
+        "title": "Respect for Marriage Act",
+        "congress": 117,
+        "type": "s",
+        "number": "4556",
+        "signal": "support",
+        "weight": "primary"
+      }
+    ],
+    "pass_logic": "Passes if cosponsored ANY support bill or voted Yes on RFMA. Fails if opposed. No evidence = FAILS."
+  },
+  "4": {
+    "disqualifier": "Abortion rights",
+    "bills": [
+      {
+        "bill_id": "hr12-118",
+        "title": "Women\u2019s Health Protection Act of 2023",
+        "congress": 118,
+        "type": "hr",
+        "number": "12",
+        "signal": "support",
+        "weight": "primary"
+      },
+      {
+        "bill_id": "s701-118",
+        "title": "Women\u2019s Health Protection Act of 2023",
+        "congress": 118,
+        "type": "s",
+        "number": "701",
+        "signal": "support",
+        "weight": "primary"
+      }
+    ],
+    "pass_logic": "Passes if cosponsored ANY support bill. Fails if cosponsored ANY oppose bill. No evidence = FAILS."
+  },
+  "5": {
+    "disqualifier": "Universal healthcare",
+    "bills": [
+      {
+        "bill_id": "hr3421-118",
+        "title": "Medicare for All Act",
+        "congress": 118,
+        "type": "hr",
+        "number": "3421",
+        "signal": "support",
+        "weight": "primary"
+      },
+      {
+        "bill_id": "hr1976-117",
+        "title": "Medicare for All Act of 2021",
+        "congress": 117,
+        "type": "hr",
+        "number": "1976",
+        "signal": "support",
+        "weight": "primary"
+      },
+      {
+        "bill_id": "s1655-118",
+        "title": "Medicare for All Act",
+        "congress": 118,
+        "type": "s",
+        "number": "1655",
+        "signal": "support",
+        "weight": "primary"
+      }
+    ],
+    "pass_logic": "Passes if cosponsored Medicare for All or a robust public option bill. No evidence = FAILS."
+  },
+  "6": {
+    "disqualifier": "Voting rights",
+    "bills": [
+      {
+        "bill_id": "hr14-118",
+        "title": "John R. Lewis Voting Rights Advancement Act of 2023",
+        "congress": 118,
+        "type": "hr",
+        "number": "14",
+        "signal": "support",
+        "weight": "primary"
+      },
+      {
+        "bill_id": "s2747-117",
+        "title": "Freedom to Vote Act",
+        "congress": 117,
+        "type": "s",
+        "number": "2747",
+        "signal": "support",
+        "weight": "primary"
+      },
+      {
+        "bill_id": "hr1-117",
+        "title": "For the People Act of 2021",
+        "congress": 117,
+        "type": "hr",
+        "number": "1",
+        "signal": "support",
+        "weight": "primary"
+      },
+      {
+        "bill_id": "s1-118",
+        "title": "Freedom to Vote Act",
+        "congress": 118,
+        "type": "s",
+        "number": "1",
+        "signal": "support",
+        "weight": "primary"
+      }
+    ],
+    "pass_logic": "Passes if cosponsored or voted for any major voting rights bill. No evidence = FAILS."
+  }
+}
